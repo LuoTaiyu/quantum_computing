@@ -1,0 +1,878 @@
+% ======================================================================
+% 第 9 章 Grover 搜索算法：平方根加速的非结构化搜索
+% ======================================================================
+\chapter{Grover 搜索算法：平方根加速的非结构化搜索}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 描述非结构化搜索问题的 oracle 模型，并解释经典算法为何至少需要 $\bigO{N}$ 次查询；
+  \item 写出目标均匀叠加态 $\ket{\alpha}$、非目标叠加态 $\ket{\beta}$ 与初始叠加态 $\ket{s}$
+        的定义，理解 $\sin\theta=\sqrt{M/N}$ 的几何含义；
+  \item 证明相位 oracle $O_f$ 与扩散算子 $D=2\op{s}{s}-\Id$ 都是反射，并推出
+        $G=DO$ 在二维平面内是旋转 $2\theta$ 的旋转；
+  \item 推导最优迭代次数 $k\approx\tfrac{\pi}{4}\sqrt{N/M}$ 与成功概率
+        $\sin^{2}\bigl((2k+1)\theta\bigr)$，完整推演 $N=4,M=1$ 时一次迭代必成；
+  \item 用辅助比特 $\ket{-}$ 与多层受控 $Z$ 构造相位 oracle，用
+        $\Hh^{\ot n}(2\proj{0^{\ot n}}-\Id)\Hh^{\ot n}$ 实现扩散算子，并画出完整电路；
+  \item 了解 $\Omega(\sqrt N)$ 的最优性下界与最小值搜索、量子计数、碰撞问题等派生应用。
+\end{itemize}
+\end{goals}
+
+在第 1 章我们许诺过：无序数据库的搜索，量子算法可以把查询次数从 $\bigO{N}$ 降到
+$\bigO{\sqrt N}$。在学完 Deutsch--Jozsa 等黑箱算法（第 6 章）之后，读者已经熟悉
+“oracle 查询”这个游戏规则；本章要解决的是其中最实用、也最优雅的一个问题：\emph{在
+$N$ 个乱序排列的抽屉里找到唯一藏有钥匙的那个，量子计算机能否比“一个一个翻”更快}？
+答案是能，而且快一个平方根。更重要的是，Grover 算法的核心思想——\emph{先用均匀叠加
+摊开所有可能性，再用两次反射构成的旋转把振幅逐步“聚光”到目标上}——是全书第一次完整
+展示“量子干涉如何被算法性地利用”。下面我们从问题的精确表述开始。
+
+\section{非结构化搜索问题}
+
+\subsection{搜索问题的 oracle 模型}
+
+设有一个包含 $N$ 个元素的集合，为方便起见把元素编号为 $n$ 比特二进制串
+$x\in\{0,1\}^{n}$，于是 $N=2^{n}$。其中恰好有 $M$ 个元素是“标记项”（marked items），
+记标记集合为
+\[
+X=\bigl\{x\in\{0,1\}^{n}: f(x)=1\bigr\},\qquad \abs{X}=M,
+\]
+而函数 $f:\{0,1\}^{n}\to\{0,1\}$ 的意义是：$f(x)=1$ 当且仅当 $x$ 是我们要找的标记项。
+例如搜索一个乱序电话本找某个号码，$f(x)=1$ 表示“第 $x$ 页有那个号码”；解方程
+$g(x)=0$ 时，取 $f(x)=1\Leftrightarrow g(x)=0$ 即可。Grover 算法的适用范围是
+\emph{没有任何结构可以利用}的情形：$f$ 没有公式可“解”，也不能被预处理，只能被
+\textbf{查询}（query）。
+
+\begin{definition}[oracle 模型]
+计算 $f$ 的唯一途径是调用一个黑箱，称为 \textbf{oracle}。经典计算中一次查询是
+“输入 $x$，得到 $f(x)$”；量子计算中一次查询是调用一次量子 oracle $U_f$：
+\[
+U_f\ket{x}\ket{y}=\ket{x}\ket{y\oplus f(x)},\label{eq:ch9-Uf}
+\]
+其中 $\ket{x}$ 是 $n$ 比特的“数据寄存器”，$\ket{y}$ 是 1 比特的“答案寄存器”。
+算法效率只用\textbf{查询次数}（oracle 调用次数）衡量，因为查询之外的操作都可以离线
+完成，而查询是真正的瓶颈。
+\end{definition}
+
+式 \eqref{eq:ch9-Uf} 中的 $\oplus$ 是模 2 加法：若 $f(x)=0$ 则答案寄存器不动，若
+$f(x)=1$ 则翻转。稍后我们会看到，若把答案寄存器制备在特殊状态
+$\ket{-}=(\ket{0}-\ket{1})/\sqrt2$ 上，$U_f$ 就自动变成把“相位”踢回数据寄存器的
+\textbf{相位 oracle}
+\[
+O_f\ket{x}=(-1)^{f(x)}\ket{x}.\label{eq:ch9-phase}
+\]
+即标记项的振幅变号、非标记项不变。Grover 算法中真正起作用的就是式
+\eqref{eq:ch9-phase}，其电路构造将在 \cref{sec:ch9-circuit} 介绍。
+
+\subsection{\texorpdfstring{经典算法需要 $\Omega(N)$ 次查询}{经典算法需要 Ω(N) 次查询}}
+
+经典地搜索一个无结构数据库，最笨也最好的办法就是逐个查询。为什么“最好”也只能如此？
+因为 oracle 是黑箱，$f$ 在尚未查询过的元素上的取值完全无法预测。让我们做一次严格的
+计数推理。
+
+\begin{qexample}{一次查询只能排除一个元素}
+设 $N=8$ 个抽屉中藏有一把钥匙（$M=1$），你只能通过“打开抽屉”查询。论证：最坏情况下
+需要几次查询？若要求成功率不低于 $50\%$，至少需要几次查询？
+\sikao{把“查询之后知道什么”精确地数出来：每次查询若没找到，只是把“钥匙不在这个抽屉
+里”这一条信息排除了，其余 $N-k-1$ 个抽屉对钥匙位置的贡献完全对称。}
+\jiexi 每打开一个抽屉，若里面没有钥匙，我们得到的唯一新信息是\emph{这一个抽屉被排除}。
+由于钥匙放在哪个抽屉完全对称，最坏情况下（对手总把钥匙放在最后检查的抽屉），必须打开
+$N-1=7$ 个抽屉才能\emph{确定}找到钥匙（剩下最后一个没开的抽屉若还没找到，钥匙必在
+其中）。
+
+再看成功率：随机检查 $k$ 个抽屉，钥匙在这 $k$ 个之内的概率恰为 $k/N$（钥匙等可能地
+位于 $N$ 个位置之一）。要求 $k/N\ge 1/2$ 即 $k\ge N/2=4$。所以即使只要求一半的成功率，
+也要 $\Omega(N)$ 次查询。
+\pingzhu{计数推理的要点是：\emph{一次查询至多排除一个元素}，因此要“覆盖”足够多的元素
+必然线性地积累查询。这里的 $N/2$ 不是巧合：它说明经典算法连“概率性成功”都无法突破
+线性下界。Grover 算法的震撼之处正在于，量子算法用 $\bigO{\sqrt N}$ 次查询就能把成功
+概率推近 $1$。}
+\end{qexample}
+
+把上面的推理一般化：对 $M$ 个标记项，经典算法的期望查询次数为
+\[
+\frac{N+1}{M+1}=\bigO{N/M},
+\]
+最坏情况下（对手把所有标记项都排在最后）需要 $N-M+1$ 次查询。特别地，$M=1$ 时任何
+以常数概率成功的经典算法都需要 $\Omega(N)$ 次查询。如 \cref{sec:ch9-opt} 所述，
+$\sqrt N$ 级加速已经是量子力学允许的极限。
+
+\begin{qnotice}{oracle 只是黑箱，不是“免费的数据结构”}
+衡量 Grover 算法时，$f$ 的一切内部结构都是隐藏的：算法不能“打开”oracle 偷看 $f$ 的
+公式，每次调用 $U_f$ 或 $O_f$ 都计一次查询。这与经典“二分查找”形成鲜明对比——二分
+查找之所以是 $\bigO{\log N}$，是因为数据\emph{已排序}（有结构）；无结构时经典只能
+$\bigO{N}$，而 Grover 给出 $\bigO{\sqrt N}$。
+\end{qnotice}
+
+\section{振幅放大的几何图像}\label{sec:ch9-geometry}
+
+Grover 算法的全部精髓可以浓缩成一句几何语言：\emph{两个反射的复合是一个旋转，而旋转
+可以把初始态“转”到目标态上}。本节把这句话讲透。
+
+\subsection{\texorpdfstring{三个基本态：$\ket{\alpha}$、$\ket{\beta}$、$\ket{s}$}{三个基本态：|α>、|β>、|s>}}
+
+定义两个相互正交的归一化叠加态：
+\begin{align}
+\ket{\alpha}&=\frac{1}{\sqrt{M}}\sum_{x\in X}\ket{x},
+&\text{（目标均匀叠加态）}\\
+\ket{\beta}&=\frac{1}{\sqrt{N-M}}\sum_{x\notin X}\ket{x},
+&\text{（非目标均匀叠加态）}\label{eq:ch9-alpha-beta}
+\end{align}
+$\ket{\alpha}$ 把标记项的概率幅全部均匀摊开，$\ket{\beta}$ 把非标记项的概率幅均匀摊开，
+二者张成 $\calH$ 的一个二维子平面 $\mathcal{K}$。算法开始时把 $n$ 个比特都制备在 $\ket{0}$
+并作用 $\Hh^{\ot n}$，得到全空间均匀叠加态
+\[
+\ket{s}=\Hh^{\ot n}\ket{0}^{\ot n}
+=\frac{1}{\sqrt N}\sum_{x}\ket{x}
+=\sqrt{\frac{M}{N}}\,\ket{\alpha}+\sqrt{\frac{N-M}{N}}\,\ket{\beta}.
+\label{eq:ch9-s}
+\]
+第二步到第三步就是把 $\ket{s}$ 在 $\ket{\alpha}$、$\ket{\beta}$ 方向上正交分解：
+$\ket{s}$ 的 $\alpha$-分量为 $\braket{\alpha}{s}=\sqrt{M/N}$，$\beta$-分量为
+$\braket{\beta}{s}=\sqrt{(N-M)/N}$。按全书的约定，设
+\[
+\sin\theta=\sqrt{\frac{M}{N}},\qquad 0<\theta\le\frac{\pi}{2},
+\label{eq:ch9-sintheta}
+\]
+则 $\cos\theta=\sqrt{(N-M)/N}$，初始态写作
+\[
+\ket{s}=\sin\theta\,\ket{\alpha}+\cos\theta\,\ket{\beta}.\label{eq:ch9-s-geo}
+\]
+这就是几何图像的第一个坐标：\emph{初始态 $\ket{s}$ 躺在平面 $\mathcal{K}$ 内，与 $\ket{\beta}$
+轴的夹角为 $\theta$}（因为 $\braket{\beta}{s}=\cos\theta$）。若 $M\ll N$，则 $\theta$
+很小，$\ket{s}$ 几乎完全贴着 $\ket{\beta}$ 轴——这正是“目标太少”的几何表达；算法的任务
+就是把 $\ket{s}$ 朝 $\ket{\alpha}$ 轴旋转过去。
+
+\subsection{\texorpdfstring{oracle 是绕 $\ket{\beta}$ 的反射}{oracle 是绕 |β> 的反射}}
+
+相位 oracle $O_f\ket{x}=(-1)^{f(x)}\ket{x}$ 按定义把每个标记基矢变号、把每个非标记
+基矢保持不变，因此它的算符形式为
+\[
+O_f=\sum_{x\notin X}\op{x}{x}-\sum_{x\in X}\op{x}{x}
+=\Id-2\sum_{x\in X}\op{x}{x}
+=\Id-2\Pi_X,\qquad \Pi_X=\sum_{x\in X}\op{x}{x}.
+\label{eq:ch9-oracle-operator}
+\]
+其中 $\Pi_X$ 是到目标子空间（由所有标记基矢张成）上的投影。在平面 $\mathcal{K}$ 内，
+$O_f\ket{\alpha}=-\ket{\alpha}$ 而 $O_f\ket{\beta}=\ket{\beta}$，即
+\[
+O_f\ \text{保持}\ \ket{\beta}\ \text{分量、翻转}\ \ket{\alpha}\ \text{分量}.
+\]
+这正是“绕 $\ket{\beta}$ 轴反射”的行为（在高维空间里，$O_f$ 是关于目标子空间的正交
+补子空间的镜面反射；但就平面 $\mathcal{K}$ 而言，它就是一个关于 $\ket{\beta}$ 轴的反射）。
+回忆高中平面几何：\emph{关于一条过原点的直线做镜面反射，就是保持该直线上的分量、
+反转垂直分量}。oracle 一步就把 $N$ 维空间里的“目标/非目标”二分结构，压缩成了平面
+$\mathcal{K}$ 里的一次镜面反射。
+
+\subsection{\texorpdfstring{扩散算子是绕 $\ket{s}$ 的反射}{扩散算子是绕 |s> 的反射}}
+
+第二个算符是 Grover 的发明，称为\textbf{扩散算子}（diffusion operator）：
+\[
+D=2\op{s}{s}-\Id.\label{eq:ch9-diffusion}
+\]
+要理解它，先证明一个通用事实：形如 $R_{\psi}=2\proj{\psi}-\Id$ 的算符都是反射。
+
+\begin{proposition}[反射公式]\label{thm:ch9-reflection}
+设 $\ket{\psi}$ 是归一化向量，$R_{\psi}=2\proj{\psi}-\Id$。则对任意 $\ket{x}$，把
+$\ket{x}$ 分解为沿 $\ket{\psi}$ 的分量 $\ket{x_{\parallel}}=\braket{\psi}{x}\ket{\psi}$
+与垂直分量 $\ket{x_{\perp}}=\ket{x}-\ket{x_{\parallel}}$（易验
+$\braket{\psi}{x_{\perp}}=0$），有
+\[
+R_{\psi}\ket{x}=\ket{x_{\parallel}}-\ket{x_{\perp}}.
+\]
+换言之 $R_{\psi}$ 保持平行分量、反转垂直分量，是关于 $\ket{\psi}$ 所在直线的镜面反射。
+特别地 $R_{\psi}^{2}=\Id$，$R_{\psi}^{\dagger}=R_{\psi}$，故 $R_{\psi}$ 既是 Hermitian
+又是幺正，特征值为 $+1$（沿 $\ket{\psi}$）与 $-1$（垂直于 $\ket{\psi}$）。
+\end{proposition}
+
+\begin{proof}
+直接展开：
+\[
+R_{\psi}\ket{x}=2\ket{\psi}\braket{\psi}{x}-\ket{x}
+=2\ket{x_{\parallel}}-\bigl(\ket{x_{\parallel}}+\ket{x_{\perp}}\bigr)
+=\ket{x_{\parallel}}-\ket{x_{\perp}}.
+\]
+第一行到第二行用了分解 $\ket{x}=\ket{x_{\parallel}}+\ket{x_{\perp}}$ 与
+$\ket{x_{\parallel}}=\braket{\psi}{x}\ket{\psi}$。由此立即得到
+\[
+R_{\psi}^{2}\ket{x}=R_{\psi}\bigl(\ket{x_{\parallel}}-\ket{x_{\perp}}\bigr)
+=\ket{x_{\parallel}}-(-\ket{x_{\perp}})=\ket{x},
+\]
+故 $R_{\psi}^{2}=\Id$；又 $R_{\psi}^{\dagger}=2\proj{\psi}-\Id=R_{\psi}$。
+\end{proof}
+
+把 \cref{thm:ch9-reflection} 用到 $\ket{\psi}=\ket{s}$：$D=2\op{s}{s}-\Id$ 是关于
+$\ket{s}$ 直线的反射，即 $D\ket{s}=\ket{s}$，而对一切与 $\ket{s}$ 正交的向量
+$\ket{v}$ 有 $D\ket{v}=-\ket{v}$。在平面 $\mathcal{K}$ 内与 $\ket{s}$ 正交的向量是
+\[
+\ket{s_{\perp}}=\cos\theta\,\ket{\alpha}-\sin\theta\,\ket{\beta}
+\]
+（请读者验证 $\braket{s}{s_{\perp}}=0$），于是 $D$ 在 $\mathcal{K}$ 内就是“绕 $\ket{s}$
+轴的镜面反射”。
+
+\subsection{\texorpdfstring{两次反射合成一次旋转：$G=DO$ 旋转 $2\theta$}{两次反射合成一次旋转：G=DO 旋转 2θ}}
+
+现在把两个反射复合起来，得到一次 \textbf{Grover 迭代}
+\[
+G=DO=(2\op{s}{s}-\Id)\,O_f.\label{eq:ch9-G}
+\]
+先做代数验证。oracle 对初始态的作用是翻转 $\alpha$-分量：
+\[
+O_f\ket{s}=-\sin\theta\,\ket{\alpha}+\cos\theta\,\ket{\beta},\label{eq:ch9-Os}
+\]
+它与 $\ket{s}$ 的重叠为
+\[
+\braket{s}{O_f}{s}=\braket{s}{-\sin\theta\,\alpha+\cos\theta\,\beta}
+=-\sin^{2}\theta+\cos^{2}\theta=\cos 2\theta.
+\]
+于是由反射公式，
+\[
+D\,O_f\ket{s}=2\ket{s}\braket{s}{O_f}{s}-O_f\ket{s}
+=2\cos2\theta\,\ket{s}-O_f\ket{s}.
+\]
+代入式 \eqref{eq:ch9-s-geo} 与 \eqref{eq:ch9-Os}：
+\begin{align}
+G\ket{s}
+&=2\cos2\theta\bigl(\sin\theta\ket{\alpha}+\cos\theta\ket{\beta}\bigr)
+  -\bigl(-\sin\theta\ket{\alpha}+\cos\theta\ket{\beta}\bigr)\notag\\
+&=\sin\theta(2\cos2\theta+1)\ket{\alpha}+\cos\theta(2\cos2\theta-1)\ket{\beta}\notag\\
+&=\sin3\theta\,\ket{\alpha}+\cos3\theta\,\ket{\beta},\label{eq:ch9-Gs}
+\end{align}
+最后一步用了三倍角公式 $\sin3\theta=\sin\theta(2\cos2\theta+1)$ 与
+$\cos3\theta=\cos\theta(2\cos2\theta-1)$。初始态与 $\ket{\beta}$ 轴的夹角是 $\theta$，
+迭代一次后变成 $3\theta$——\emph{夹角恰好增加了 $2\theta$}。
+
+这不是巧合。用矩阵把 $G$ 在 $\mathcal{K}$ 的基 $\{\ket{\alpha},\ket{\beta}\}$ 下显式写出：
+由式 \eqref{eq:ch9-Os} 与
+\[
+D\ket{\beta}=2\cos\theta\ket{s}-\ket{\beta}
+=2\sin\theta\cos\theta\ket{\alpha}+(2\cos^{2}\theta-1)\ket{\beta}
+=\sin2\theta\ket{\alpha}+\cos2\theta\ket{\beta},
+\]
+（其中用了 $\braket{s}{\beta}=\cos\theta$ 与式 \eqref{eq:ch9-s-geo}）以及
+$D\ket{\alpha}=-\cos2\theta\ket{\alpha}+\sin2\theta\ket{\beta}$，可得
+\[
+O_f\overset{\mathcal{K}}{\doteq}\pmat{-1&0\\0&1},\qquad
+D\overset{\mathcal{K}}{\doteq}\pmat{-\cos2\theta&\sin2\theta\\ \sin2\theta&\cos2\theta},
+\]
+其中矩阵按“第一行/列对应 $\ket{\alpha}$、第二行/列对应 $\ket{\beta}$”排列。相乘：
+\[
+G=DO\overset{\mathcal{K}}{\doteq}
+\pmat{-\cos2\theta&\sin2\theta\\ \sin2\theta&\cos2\theta}
+\pmat{-1&0\\0&1}
+=\pmat{\cos2\theta&\sin2\theta\\ -\sin2\theta&\cos2\theta}.
+\label{eq:ch9-Gmatrix}
+\]
+把 $\mathcal{K}$ 中的一般向量写成 $\ket{v}=\sin\varphi\ket{\alpha}+\cos\varphi\ket{\beta}$
+（它与 $\ket{\beta}$ 轴的夹角为 $\varphi$），则
+\[
+G\ket{v}=\sin(\varphi+2\theta)\ket{\alpha}+\cos(\varphi+2\theta)\ket{\beta},
+\]
+因为矩阵 \eqref{eq:ch9-Gmatrix} 作用于列向量 $(\sin\varphi,\cos\varphi)^{\mathsf{T}}$
+给出 $(\sin\varphi\cos2\theta+\cos\varphi\sin2\theta,\,-\sin\varphi\sin2\theta
++\cos\varphi\cos2\theta)^{\mathsf{T}}=(\sin(\varphi+2\theta),\cos(\varphi+2\theta))
+^{\mathsf{T}}$。这就是本节的核心结论：
+
+\begin{theorem}[Grover 迭代是平面旋转]\label{thm:ch9-rotation}
+在由 $\ket{\alpha},\ket{\beta}$ 张成的平面 $\mathcal{K}$ 内，一次 Grover 迭代
+$G=DO$ 把每个向量朝 $\ket{\alpha}$ 方向旋转 $2\theta$：
+\[
+G:\ \sin\varphi\ket{\alpha}+\cos\varphi\ket{\beta}\ \longmapsto\
+\sin(\varphi+2\theta)\ket{\alpha}+\cos(\varphi+2\theta)\ket{\beta},
+\]
+其中 $\sin\theta=\sqrt{M/N}$。初始态 $\ket{s}$ 对应 $\varphi=\theta$，故迭代 $k$ 次后
+\[
+G^{k}\ket{s}=\sin\bigl((2k+1)\theta\bigr)\ket{\alpha}
++\cos\bigl((2k+1)\theta\bigr)\ket{\beta}.
+\label{eq:ch9-Gk}
+\]
+\end{theorem}
+
+\begin{proof}
+旋转结论由式 \eqref{eq:ch9-Gmatrix} 直接给出（也可由几何定理得到，见下）。归纳法：
+$k=0$ 时式 \eqref{eq:ch9-Gk} 即式 \eqref{eq:ch9-s-geo}；若第 $k$ 次成立，则
+$\varphi=(2k+1)\theta$，作用一次 $G$ 得 $\varphi'=(2k+1)\theta+2\theta=(2k+3)\theta$，
+即 $(2(k+1)+1)\theta$。归纳完成。
+\end{proof}
+
+\begin{qmethod}{把算法画成几何：反射合成=旋转}
+Grover 算法的所有代数都可以被一句平面几何替换：\emph{关于夹角为 $\varphi$ 的两条
+直线的两次镜面反射的复合，是一个转角为 $2\varphi$ 的旋转}（高中几何：先关于 $l_1$
+反射再关于 $l_2$ 反射，把每个方向转过 $2\angle(l_1,l_2)$）。这里 $O_f$ 是绕
+$\ket{\beta}$ 轴的反射，$D$ 是绕 $\ket{s}$ 轴的反射，而 $\ket{s}$ 与 $\ket{\beta}$
+的夹角恰为 $\theta$（因为 $\braket{\beta}{s}=\cos\theta$），故 $G=DO$ 是转角
+$2\theta$ 的旋转。之后一切结论——旋转 $k$ 次到达角度 $(2k+1)\theta$、成功概率
+$\sin^{2}((2k+1)\theta)$、最佳次数取在 $\pi/2$ 附近——都变成“转多少度最接近 $\ket{\alpha}$
+轴”的直观问题。
+\end{qmethod}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.5,every node/.style={font=\small}]
+  % 坐标轴
+  \draw[->,thick,qgray] (-1.15,0) -- (1.2,0) node[right,black] {$\ket{\beta}$};
+  \draw[->,thick,qgray] (0,-1.15) -- (0,1.2) node[above,black] {$\ket{\alpha}$};
+  \draw[dashed,qgray!70] (0,0) circle (1);
+  % 反射轴：O 绕 beta 轴（x 轴）；D 绕 s 轴（30 度方向，取 theta=30 示意）
+  \draw[very thick,qblue] (0,0) -- (1.05,0);
+  \node[font=\footnotesize,qblue] at (0.55,0.06) {O 的反射轴};
+  \draw[very thick,dashed,qgreen!70!black] (0,0) -- ({1.05*cos(30)},{1.05*sin(30)});
+  \node[font=\footnotesize,qgreen!70!black,rotate=30] at ({0.78*cos(30)},{0.78*sin(30)+0.13}) {$D$ 的反射轴};
+  % 状态向量（theta = 30 度示意）
+  \draw[->,very thick,qorange] (0,0) -- ({cos(30)},{sin(30)})
+    node[above right,black] {$\ket{s}$（$\varphi=\theta$）};
+  \draw[->,very thick,qgray] (0,0) -- ({cos(-30)},{sin(-30)})
+    node[below right,black] {$O\ket{s}$（$\varphi=-\theta$）};
+  \draw[->,very thick,qgreen] (0,0) -- (0,1)
+    node[above left,black] {$G\ket{s}$（$\varphi=3\theta$）};
+  \draw[->,very thick,qdeep] (0,0) -- ({cos(150)},{sin(150)})
+    node[above left,black] {$G^{2}\ket{s}$（$\varphi=5\theta$）};
+  % 反射的镜像虚线
+  \draw[dashed,qgray] ({cos(30)},{sin(30)}) -- ({cos(-30)},{sin(-30)});
+  % 角度弧
+  \draw[->,qblue] (0.5,0) arc (0:30:0.5);
+  \node[qblue] at ({0.55*cos(15)},{0.55*sin(15)+0.08}) {\footnotesize$\theta$};
+  \draw[->,qgreen] (0.42,0) arc (30:90:0.42);
+  \node[qgreen] at ({0.5*cos(60)},{0.5*sin(60)}) {\footnotesize$2\theta$};
+  \draw[->,qdeep] (0.42,0) arc (90:150:0.42);
+  \node[qdeep] at ({0.5*cos(120)},{0.5*sin(120)+0.12}) {\footnotesize$2\theta$};
+\end{tikzpicture}
+\caption{Grover 迭代的几何图像（取 $\theta=30^{\circ}$ 即 $M/N=1/4$ 示意）。$\ket{s}$
+与 $\ket{\beta}$ 轴夹角为 $\theta$；oracle $O$ 把 $\ket{s}$ 反射到 $-\theta$（关于
+$\ket{\beta}$ 轴做镜像）；扩散算子 $D$ 再把它反射到 $3\theta$。两次反射的净效果是旋转
+$2\theta$。继续迭代，状态依次停在 $\theta,3\theta,5\theta,\dots$ 的角度上。}
+\label{fig:ch9-rotation}
+\end{figure}
+
+\begin{qexample}{反射公式与 Grover 算符的验证}
+(1) 用 \cref{thm:ch9-reflection} 验证：$D\ket{s}=\ket{s}$，且对平面 $\mathcal{K}$ 内与
+$\ket{s}$ 正交的 $\ket{s_{\perp}}=\cos\theta\ket{\alpha}-\sin\theta\ket{\beta}$ 有
+$D\ket{s_{\perp}}=-\ket{s_{\perp}}$。
+(2) 验证 $O_f\ket{\alpha}=-\ket{\alpha}$、$O_f\ket{\beta}=\ket{\beta}$，并求
+$O_f\ket{s}$。
+\sikao{反射公式说“平行分量保持、垂直分量变号”，所以只要把每个态按对应反射轴分解即可；
+所有计算都化为一对内积。}
+\jiexi
+(1) $D=2\op{s}{s}-\Id$ 以 $\ket{s}$ 为反射轴。由 \cref{thm:ch9-reflection}，
+$D\ket{s}=\ket{s_{\parallel}}+\ket{s_{\parallel}}=\ket{s}$（垂直分量为零）；而
+$\ket{s_{\perp}}\perp\ket{s}$，故 $D\ket{s_{\perp}}=0-\ket{s_{\perp}}=-\ket{s_{\perp}}$。
+(2) 由式 \eqref{eq:ch9-oracle-operator}，$O_f=\Id-2\Pi_X$ 而 $\Pi_X\ket{\alpha}
+=\ket{\alpha}$（$\ket{\alpha}$ 全在目标子空间内）、$\Pi_X\ket{\beta}=0$，故
+$O_f\ket{\alpha}=\ket{\alpha}-2\ket{\alpha}=-\ket{\alpha}$，
+$O_f\ket{\beta}=\ket{\beta}-0=\ket{\beta}$。于是
+\[
+O_f\ket{s}=O_f\bigl(\sin\theta\ket{\alpha}+\cos\theta\ket{\beta}\bigr)
+=-\sin\theta\ket{\alpha}+\cos\theta\ket{\beta},
+\]
+与式 \eqref{eq:ch9-Os} 一致。
+\pingzhu{请把 (2) 的结果与 \cref{fig:ch9-rotation} 对照：$O\ket{s}$ 就是 $\ket{s}$
+关于 $\ket{\beta}$ 轴（横轴）的镜像，角度从 $\theta$ 变成 $-\theta$。这就是“oracle
+是反射”的全部含义。}
+\end{qexample}
+
+\section{迭代次数与成功率}
+
+\subsection{成功概率公式与最优迭代次数}
+
+迭代 $k$ 次后测量（在计算基 $\{\ket{x}\}$ 上），得到某个标记项的概率为
+\[
+P_{\text{succ}}(k)=\abs{\braket{\alpha}{G^{k}s}}^{2}
+=\sin^{2}\bigl((2k+1)\theta\bigr).
+\label{eq:ch9-success}
+\]
+理由：$\ket{\alpha}$ 是所有标记基矢的均匀叠加，$G^{k}\ket{s}$ 在 $\ket{\alpha}$
+方向的分量是 $\sin((2k+1)\theta)$，而测量落在标记子空间（即投影 $\Pi_X$）的概率正是
+该分量的模方。注意这里的妙处：\emph{无论 $N$ 多大，$G^{k}\ket{s}$ 始终不离开二维平面
+$\mathcal{K}$，成功概率只由角度 $(2k+1)\theta$ 决定}。
+
+要使成功概率最大，应取 $(2k+1)\theta$ 尽量接近 $\pi/2$，即迭代次数接近
+\[
+k_{\text{opt}}=\frac{\pi}{4\theta}-\frac{1}{2}.
+\]
+当 $M\ll N$ 时 $\theta=\arcsin\sqrt{M/N}\approx\sqrt{M/N}$，于是
+\[
+k_{\text{opt}}\approx\frac{\pi}{4}\sqrt{\frac{N}{M}}.
+\label{eq:ch9-kopt}
+\]
+这正是第 1 章预告的 $\bigO{\sqrt{N/M}}$。实际迭代次数必须取整数，标准取法是
+\[
+k_{0}=\Bigl\lfloor\frac{\pi}{4\theta}\Bigr\rfloor,
+\label{eq:ch9-k0}
+\]
+其中 $\lfloor\cdot\rfloor$ 表示向下取整。为什么这个取整是安全的？记
+$x=\pi/(4\theta)-k_{0}\in[0,1)$，则
+\[
+(2k_{0}+1)\theta=\theta+2\theta\Bigl(\frac{\pi}{4\theta}-x\Bigr)
+=\frac{\pi}{2}+\theta(1-2x),
+\]
+而 $\abs{\theta(1-2x)}\le\theta$（因为 $\abs{1-2x}\le1$）。故
+\[
+P_{\text{succ}}(k_{0})=\sin^{2}\Bigl(\frac{\pi}{2}+\delta\Bigr)=\cos^{2}\delta
+\ge\cos^{2}\theta=1-\sin^{2}\theta=1-\frac{M}{N},
+\label{eq:ch9-lowerbound}
+\]
+其中 $\delta=\theta(1-2x)$，$\abs{\delta}\le\theta$。总结如下。
+
+\begin{theorem}[Grover 的迭代次数与成功率]\label{thm:ch9-k0}
+设 $N$ 项中标记 $M$ 项，$\sin\theta=\sqrt{M/N}$。取迭代次数
+$k_{0}=\lfloor\pi/(4\theta)\rfloor$，则成功概率
+\[
+P_{\text{succ}}=\sin^{2}\bigl((2k_{0}+1)\theta\bigr)\ge 1-\frac{M}{N},
+\]
+且 $k_{0}\le\frac{\pi}{4}\sqrt{N/M}$。当 $M\ll N$ 时 $k_{0}\approx
+\frac{\pi}{4}\sqrt{N/M}=\bigO{\sqrt{N/M}}$。
+\end{theorem}
+
+\begin{qnotice}{不要“过度迭代”}
+成功概率 $\sin^{2}((2k+1)\theta)$ 随 $k$ 周期性振荡：转过 $\ket{\alpha}$ 轴之后继续
+迭代，振幅又会被“转走”。例如 $N=4,M=1$ 时迭代 $2$ 次的成功概率
+$\sin^{2}(5\pi/6)=1/4$，反而不如迭代 $1$ 次的 $1$。迭代次数必须按式
+\eqref{eq:ch9-k0} 计算，不能“多多益善”。
+\end{qnotice}
+
+\subsection{\texorpdfstring{特例推演：$N=4$、$M=1$，一次迭代必成}{特例推演：N=4、M=1，一次迭代必成}}
+
+最漂亮的例子是 $N=4$（$n=2$ 个比特）、$M=1$。设唯一标记项为 $\ket{11}$，则
+$\sin\theta=\sqrt{1/4}=1/2$，即
+\[
+\theta=\frac{\pi}{6},\qquad
+\ket{s}=\frac{1}{2}\bigl(\ket{00}+\ket{01}+\ket{10}+\ket{11}\bigr).
+\]
+按式 \eqref{eq:ch9-k0}，$k_{0}=\lfloor\pi/(4\cdot\frac{\pi}{6})\rfloor
+=\lfloor 3/2\rfloor=1$。迭代一次：
+\[
+G\ket{s}=\sin\Bigl(3\cdot\frac{\pi}{6}\Bigr)\ket{\alpha}
++\cos\Bigl(3\cdot\frac{\pi}{6}\Bigr)\ket{\beta}
+=\sin\frac{\pi}{2}\,\ket{\alpha}=\ket{\alpha}=\ket{11},
+\]
+成功概率 $\sin^{2}(\pi/2)=1$。下面把这个推演做到底——几何、算符、电路三管齐下。
+
+\begin{qexample}{$N=4$ 搜索的几何与电路全推演}
+设 $n=2$，标记项为 $\ket{11}$。写出 $O_f$、$D$、$G$ 的 $4\times4$ 矩阵，验证
+$G\ket{s}=\ket{11}$；并画出完整电路，逐层写出态演化。
+\sikao{算符路线：先把 $O_f=\Id-2\op{11}{11}$ 与 $D=2\op{s}{s}-\Id$ 写成矩阵，做乘法
+$G=DO$ 后作用在 $(1,1,1,1)^{\mathsf{T}}/2$ 上。电路路线：oracle 用“数据比特控
+制、$\ket{-}$ 为目标”的 Toffoli 门；扩散算子用 $\X$ 层、受控 $\Z$、再 $\X$ 层的标准
+实现。}
+\jiexi
+\textbf{（1）算符与几何。}标记项只有 $\ket{11}$，故
+\[
+O_f=\Id-2\op{11}{11}=\diag(1,1,1,-1).
+\]
+初始态 $\ket{s}=\frac12(1,1,1,1)^{\mathsf{T}}$，而
+\[
+D=2\op{s}{s}-\Id=\frac{1}{2}
+\begin{pmatrix}1&1&1&1\\1&1&1&1\\1&1&1&1\\1&1&1&1\end{pmatrix}-\Id
+=\frac12\pmat{-1&1&1&1\\ 1&-1&1&1\\ 1&1&-1&1\\ 1&1&1&-1}.
+\]
+于是
+\[
+G=DO=\frac12\pmat{-1&1&1&-1\\ 1&-1&1&-1\\ 1&1&-1&-1\\ 1&1&1&1},
+\]
+（注意 $G=DO$ 是 $D$ 乘以 $O_f$，相当于把 $D$ 的最后一列变号），作用到初始态：
+\[
+G\ket{s}=\frac12\pmat{-1&1&1&-1\\ 1&-1&1&-1\\ 1&1&-1&-1\\ 1&1&1&1}
+\frac12\pmat{1\\1\\1\\1}
+=\frac14\pmat{0\\0\\0\\4}=\pmat{0\\0\\0\\1}=\ket{11}.
+\]
+测量必得 $\ket{11}$，成功概率 $1$。几何上：$\theta=\pi/6$，旋转 $2\theta=\pi/3$ 把
+角度 $\pi/6$ 的 $\ket{s}$ 正好转到 $\pi/2$，即 $\ket{\alpha}$ 轴。
+
+\textbf{（2）电路。}如 \cref{fig:ch9-N4}，两个数据比特先过 $\Hh$ 得到 $\ket{s}$
+（辅助比特 $\ket{-}$ 由 $\Hh\X\ket{0}$ 制备）。oracle 部分：当两个数据比特都为
+$\ket{1}$ 时 Toffoli 门翻转辅助比特，配合 $\ket{-}$ 产生相位 $(-1)^{f(x)}$。扩散
+部分：数据比特先各过一个 $\X$，把“相位翻转 $\ket{00}$”转化为“相位翻转 $\ket{11}$”，
+再用受控 $\Z$ 翻转 $\ket{11}$ 的相位，最后 $\X$ 复原、$\Hh$ 收尾。逐层演化（省略
+恒为 $\ket{-}$ 的辅助比特）：
+\begin{align*}
+\ket{00}&\xrightarrow{\Hh^{\ot2}}
+\frac12\bigl(\ket{00}+\ket{01}+\ket{10}+\ket{11}\bigr)=\ket{s}\\
+&\xrightarrow{\ O_f\ }
+\frac12\bigl(\ket{00}+\ket{01}+\ket{10}-\ket{11}\bigr)\\
+&\xrightarrow{\quad D\quad}
+\ket{s}-\frac12\bigl(\ket{00}+\ket{01}+\ket{10}-\ket{11}\bigr)=\ket{11}.
+\end{align*}
+第三行用了 $D\ket{v}=2\braket{s}{v}\ket{s}-\ket{v}$ 与 $\braket{s}{O_f s}=1/2$。
+\pingzhu{注意第三步的细节：$D\ket{v}=2\braket{s}{v}\ket{s}-\ket{v}$ 中
+$\braket{s}{v}=\frac14(1+1+1-1)=\frac12$，故 $2\braket{s}{v}\ket{s}=\ket{s}$，
+于是 $D\ket{v}=\ket{s}-\ket{v}=\ket{11}$。这里既有整体图像（两次反射=旋转
+$\pi/3$），又有逐层代数，二者互为印证。}
+\end{qexample}
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}[row sep={0.28cm,between origins},column sep=0.42cm]
+\lstick{$\ket{0}$} & \gate{\Hh} & \ctrl{1} & \gate{\X} & \ctrl{1} & \gate{\X} & \gate{\Hh} & \meter{} & \qw \\
+\lstick{$\ket{0}$} & \gate{\Hh} & \ctrl{1} & \gate{\X} & \gate{\Z} & \gate{\X} & \gate{\Hh} & \meter{} & \qw \\
+\lstick{$\ket{-}$} & \qw & \targ{} & \qw & \qw & \qw & \qw & \qw & \qw
+\end{quantikz}
+\caption{$N=4$、标记 $\ket{11}$ 的完整 Grover 电路：两个数据比特经 $\Hh$ 进入均匀叠加；
+虚线框 $O_f$ 是“双控 Toffoli + $\ket{-}$ 目标”的相位 oracle（翻转 $\ket{11}$ 的相位）；
+虚线框 $D$ 是扩散算子（$\X$ 层、受控 $\Z$、$\X$ 层，外层再各过一个 $\Hh$）；最后测量。
+一次迭代后必得 $\ket{11}$。}
+\label{fig:ch9-N4}
+\end{figure}
+
+\subsection{多解情形}
+
+有 $M$ 个标记项时，公式完全不变，只是 $\theta=\arcsin\sqrt{M/N}$ 变大，旋转角 $2\theta$
+随之变大，需要的迭代次数 $k_{0}\approx\frac{\pi}{4}\sqrt{N/M}$ 反而\emph{减少}——
+目标越多越好找，这符合直觉。测量结果均匀地落在 $M$ 个标记项之一上。例如
+$M=N/4$ 时 $\theta=\pi/6$，一次迭代就恰好转到 $\ket{\alpha}$ 轴（$3\theta=\pi/2$），
+成功概率 $1$。
+
+\begin{qexample}{$N=8$、$M=2$ 的迭代次数与成功概率}
+$N=8$ 项中有 $M=2$ 个标记项。求 $\theta$、最优迭代次数 $k_{0}$ 与成功概率，并与经典
+期望查询次数对比。
+\sikao{先算 $\sin\theta=\sqrt{M/N}$，再套式 \eqref{eq:ch9-k0} 取整，最后代入
+式 \eqref{eq:ch9-success}。经典期望查询次数用 $(N+1)/(M+1)$。}
+\jiexi
+\[
+\sin\theta=\sqrt{\frac{M}{N}}=\sqrt{\frac{2}{8}}=\frac{1}{2}
+\quad\Longrightarrow\quad \theta=\frac{\pi}{6}.
+\]
+\[
+k_{0}=\Bigl\lfloor\frac{\pi}{4\theta}\Bigr\rfloor
+=\Bigl\lfloor\frac{\pi}{4\cdot\pi/6}\Bigr\rfloor=\lfloor 3/2\rfloor=1,
+\qquad
+P_{\text{succ}}=\sin^{2}\Bigl(3\cdot\frac{\pi}{6}\Bigr)=\sin^{2}\frac{\pi}{2}=1.
+\]
+一次迭代、必成。经典算法逐个查询的期望次数是 $(N+1)/(M+1)=9/3=3$。
+\pingzhu{本例与 $N=4,M=1$ 的 $\theta$ 相同——Grover 的几何只依赖于比值 $M/N$：
+$N$ 与 $M$ 同比例放大时，旋转角度与迭代次数都不变。这也再次印证“成功概率只由角度
+$(2k+1)\theta$ 决定”的二维几何。}
+\end{qexample}
+
+\begin{qexample}{取整的威力：$N=100$ 的精确估计}
+$N=100$、$M=1$。计算 $\theta$、$k_{0}$ 与实际成功概率，验证它不低于式
+\eqref{eq:ch9-lowerbound} 给出的下界 $1-M/N$。
+\sikao{$\theta=\arcsin(0.1)$ 用弧度近似后取整；成功概率精确代入
+$\sin^{2}\bigl((2k_{0}+1)\theta\bigr)$。}
+\jiexi
+\[
+\theta=\arcsin(0.1)\approx0.10017,\qquad
+\frac{\pi}{4\theta}\approx\frac{\pi}{0.4007}\approx7.84,
+\]
+故 $k_{0}=\lfloor 7.84\rfloor=7$。实际成功概率
+\[
+P_{\text{succ}}=\sin^{2}(15\theta)\approx\sin^{2}(1.5026)\approx0.9954,
+\]
+其中 $15\theta\approx1.5026$ 弧度 $\approx86.1^{\circ}$。它确实不低于下界
+$1-M/N=1-0.01=0.99$。查询 $7$ 次即可达到 $99.5\%$ 以上的成功率，而经典随机抽样
+$7$ 次的成功率只有 $7/100=7\%$。
+\pingzhu{式 \eqref{eq:ch9-lowerbound} 的含义：取整误差至多损失 $M/N$ 的成功率。
+$M/N$ 很小时，即使“凑不齐”最优角度，成功概率依然接近 $1$。}
+\end{qexample}
+
+\section{电路实现}\label{sec:ch9-circuit}
+
+\subsection{相位 oracle 的构造}
+
+先解决“相位从哪来”。把答案寄存器制备在 $\ket{-}=(\ket{0}-\ket{1})/\sqrt2$ 上，
+作用 $U_f$（式 \eqref{eq:ch9-Uf}）：
+\begin{align*}
+U_f\ket{x}\ket{-}
+&=\ket{x}\frac{\ket{0\oplus f(x)}-\ket{1\oplus f(x)}}{\sqrt2}\\
+&=\begin{cases}
+\ket{x}\dfrac{\ket{0}-\ket{1}}{\sqrt2}=\ket{x}\ket{-}, & f(x)=0,\\[6pt]
+\ket{x}\dfrac{\ket{1}-\ket{0}}{\sqrt2}=-\ket{x}\ket{-}, & f(x)=1,
+\end{cases}
+\end{align*}
+合并两种情形：
+\[
+U_f\ket{x}\ket{-}=(-1)^{f(x)}\ket{x}\ket{-}.
+\label{eq:ch9-kickback}
+\]
+辅助比特“看起来”没有被改动，仍然留在 $\ket{-}$；但 $f(x)=1$ 时整体多出一个 $-1$
+相位，落在数据寄存器上。这个把辅助比特的翻转“转化”为数据相位的过程称为
+\textbf{相位反冲}（phase kickback）——Deutsch--Jozsa 算法（第 6 章）里读者已经见过
+它的影子。于是相位 oracle $O_f$ 的标准构造是
+\[
+O_f\ket{x}=U_f\Bigl(\ket{x}\ket{-}\Bigr)\ \text{的数据部分}
+\]
+，
+即“用 $\ket{-}$ 作目标线、把 $f$ 可逆地算入目标线”。剩下的问题是：$f$ 的经典计算如何
+可逆地写入辅助比特？按第 5 章的可逆电路理论，任意经典函数 $f$ 都可用 Toffoli 门（及
+$\X$ 门）实现为 $\ket{x}\ket{b}\mapsto\ket{x}\ket{b\oplus f(x)}$ 的可逆电路。
+
+若 $f$ 只标记\emph{一个}字符串 $a=a_{1}a_{2}\cdots a_{n}$（$f(x)=1\Leftrightarrow
+x=a$），则有一个非常省事的技巧——\textbf{多层 $\X$ 门 + 多层受控 $\Z$}。想法是：先
+在 $a_{i}=0$ 的比特上放 $\X$ 门，把 $\ket{a}$ 暂时“搬”到 $\ket{1}^{\ot n}$；然后用
+$n$ 个数据比特控制、辅助比特 $\ket{-}$ 为目标的 $(n+1)$ 比特受控 $\Z$（多层受控
+$Z$）；最后再把 $\X$ 门按原样撤掉。当数据寄存器是 $\ket{a}$ 时，中间时刻全为
+$\ket{1}$，受控 $\Z$ 把 $\ket{-}$ 翻转出相位 $-1$；其他 $\ket{x}\ne\ket{a}$ 中间
+时刻至少有一个控制比特为 $\ket{0}$，不触发相位。撤掉 $\X$ 层后净效果恰为
+$O_f\ket{x}=(-1)^{f(x)}\ket{x}$。
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.44\textwidth}
+\centering
+\begin{quantikz}[row sep={0.24cm,between origins},column sep=0.35cm]
+\lstick{$\ket{x}$} & \gate[2]{U_f} & \qw & \rstick{$(-1)^{f(x)}\ket{x}$} \\
+\lstick{$\ket{-}$} & & \qw & \rstick{$\ket{-}$}
+\end{quantikz}
+\vspace{0.35cm}
+
+\begin{quantikz}[row sep={0.24cm,between origins},column sep=0.38cm]
+\lstick{$\ket{x_1}$} & \ctrl{2} & & \qw \\
+\lstick{$\ket{x_2}$} & \gate{\X} & \ctrl{1} & \gate{\X} & \qw \\
+\lstick{$\ket{-}$} & \qw & \targ{} & & \qw
+\end{quantikz}
+\end{minipage}
+\hfill
+\begin{minipage}{0.5\textwidth}
+\centering
+\begin{quantikz}[row sep={0.24cm,between origins},column sep=0.38cm]
+\lstick{$\ket{x_1}$} & \ctrl{3} & & \qw & \qw \\
+\lstick{$\ket{x_2}$} & \gate{\X} & \ctrl{2} & \gate{\X} & \qw & \qw \\
+\lstick{$\ket{x_3}$} & \ctrl{1} & & \qw & \qw \\
+\lstick{$\ket{-}$} & \qw & \targ{} & & \qw & \qw
+\end{quantikz}
+\end{minipage}
+\caption{相位 oracle 的构造。左上：通用构造——把 $f$ 可逆地算入 $\ket{-}$ 目标线
+（式 \eqref{eq:ch9-kickback}），相位反冲到数据寄存器。左下：$n=2$、标记 $a=10$ 的
+多层 $\X$ 技巧——$a_1=1$ 不放 $\X$，$a_2=0$ 放 $\X$，使 $\ket{a}=\ket{10}$ 在受控
+$Z$ 时刻变成 $\ket{11}$。右：$n=3$、标记 $a=101$ 的同一技巧（中间比特放 $\X$）。
+若 $f$ 标记多个字符串，把每个字符串对应的电路依次串联即可（相位逐次相乘）。}
+\label{fig:ch9-oracle}
+\end{figure}
+
+多个标记项时，由于 $O_f=\Id-2\Pi_X$ 而 $\Pi_X=\sum_{x\in X}\op{x}{x}$，相位翻转为
+各标记项独立贡献，$O_f=\prod_{x\in X}O_{x}$（$O_x$ 只翻转 $\ket{x}$ 的相位），把每个
+$O_x$ 的多层 $\X$+受控 $Z$ 电路依次串联即可；对结构更复杂的 $f$，直接用 $f$ 的经典
+可逆电路 + $\ket{-}$ 目标线的通用构造。
+
+\subsection{扩散算子的电路实现}
+
+扩散算子 $D=2\op{s}{s}-\Id$ 看起来“全局”，却可以只用 $\Hh$、$\X$ 与多层受控 $\Z$
+实现。关键恒等式：
+\[
+D=2\op{s}{s}-\Id
+=\Hh^{\ot n}\bigl(2\proj{0^{\ot n}}-\Id\bigr)\Hh^{\ot n}.
+\label{eq:ch9-diffusion-h}
+\]
+逐层推导如下。因为 $\ket{s}=\Hh^{\ot n}\ket{0}^{\ot n}$ 且 $\Hh$ 自逆
+（$\Hh^{2}=\Id$），
+\[
+\Hh^{\ot n}\bigl(2\proj{0^{\ot n}}-\Id\bigr)\Hh^{\ot n}
+=2\,\Hh^{\ot n}\proj{0^{\ot n}}\Hh^{\ot n}-\Hh^{\ot n}\Id\Hh^{\ot n}
+=2\op{s}{s}-\Id=D.
+\]
+中间层 $2\proj{0^{\ot n}}-\Id$ 的作用是“翻转 $\ket{0}^{\ot n}$ 以外所有基矢的相位”
+（它保持 $\ket{0}^{\ot n}$、翻转其余 $2^{n}-1$ 个基矢）。它用 $\X$ 层 + 多层受控 $\Z$
++ $\X$ 层实现，理由与 oracle 相同，只是“搬”的方向反过来：
+\[
+2\proj{0^{\ot n}}-\Id=\X^{\ot n}\bigl(2\proj{1^{\ot n}}-\Id\bigr)\X^{\ot n},
+\]
+其中 $2\proj{1^{\ot n}}-\Id$ 就是“翻转 $\ket{1}^{\ot n}$ 的相位”，由 $n-1$ 个控制
+比特 + 一个 $\Z$ 目标（多层受控 $\Z$）实现。把两层拼起来，扩散算子的完整电路如
+\cref{fig:ch9-diffusion}。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}[row sep={0.26cm,between origins},column sep=0.42cm]
+\lstick{$\ket{0}$} & \gate{\Hh} & \gate{\X} & \ctrl{2} & \gate{\X} & \gate{\Hh} & \qw \\
+\lstick{$\ket{0}$} & \gate{\Hh} & \gate{\X} & \ctrl{1} & \gate{\X} & \gate{\Hh} & \qw \\
+\lstick{$\ket{0}$} & \gate{\Hh} & \gate{\X} & \gate{\Z} & \gate{\X} & \gate{\Hh} & \qw
+\end{quantikz}
+\caption{$n=3$ 时扩散算子 $D=\Hh^{\ot3}\bigl(2\proj{000}-\Id\bigr)\Hh^{\ot3}$ 的电路：
+中间三层实现 $2\proj{000}-\Id$——$\X$ 层把 $\ket{000}\leftrightarrow\ket{111}$，
+多层受控 $\Z$ 翻转 $\ket{111}$ 的相位，$\X$ 层复原；两端 $\Hh^{\ot3}$ 把
+$\ket{0}^{\ot n}$ 与 $\ket{s}$ 互转。对一般 $n$ 只需把同样的结构复制到 $n$ 条线上。}
+\label{fig:ch9-diffusion}
+\end{figure}
+
+\subsection{完整电路}
+
+把初始化、$k_{0}$ 次 Grover 迭代（oracle + 扩散）、测量串起来，就是 Grover 算法的
+完整电路（\cref{fig:ch9-fullcircuit}）。算法流程一句话总结：\emph{制备均匀叠加
+$\ket{s}$，把“绕 $\ket{\beta}$ 反射”与“绕 $\ket{s}$ 反射”复合 $k_{0}$ 次——即把
+$\ket{s}$ 朝 $\ket{\alpha}$ 旋转 $(2k_{0}+1)\theta$——最后在计算基上测量}。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}[row sep={0.3cm,between origins},column sep=0.45cm]
+\lstick{$\ket{0}$} & \gate{\Hh} & \gate[2]{O_f} & \gate[2]{D} & \gategroup[2,steps=3,style={dashed,rounded corners,fill=qbg!40,inner xsep=2.5pt},background,label style={label position=below,anchor=north,yshift=-0.22cm}]{\footnotesize$G=DO$（重复 $k_0$ 次）} & \meter{} & \qw \\
+\lstick{$\ket{0}$} & \gate{\Hh} & & & & \meter{} & \qw
+\end{quantikz}
+\caption{Grover 算法的完整电路（$n=2$ 示意）：$\Hh^{\ot n}$ 制备 $\ket{s}$；虚线框内
+是一次 Grover 迭代 $G=DO$（相位 oracle 与扩散算子各一次），整体重复 $k_0$ 次；最后
+对数据寄存器做计算基测量，$M$ 个标记项各以 $\sin^{2}((2k_0+1)\theta)/M$ 的概率被测
+得。$O_f$ 与 $D$ 的内部实现分别见 \cref{fig:ch9-oracle} 与 \cref{fig:ch9-diffusion}。}
+\label{fig:ch9-fullcircuit}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.82\textwidth,height=5.4cm,
+  xlabel={迭代次数 $k$},ylabel={成功概率 $P_{\mathrm{succ}}(k)$},
+  legend pos=north west,grid=major,font=\small,
+  xtick={0,1,...,6},xmin=0,xmax=6,ymin=0,ymax=1.05]
+  \addplot[thick,qblue,domain=0:6,samples=300] {sin((2*x+1)*30)^2};
+  \addlegendentry{$N=4$（$\theta=30^{\circ}$）}
+  \addplot+[only marks,mark=*,mark size=1.6pt,qblue]
+    coordinates {(0,0.25)(1,1)(2,0.25)(3,0.25)(4,1)};
+  \addplot[thick,qgreen,domain=0:6,samples=300] {sin((2*x+1)*asin(0.25))^2};
+  \addlegendentry{$N=16$（$\theta\approx14.48^{\circ}$）}
+  \addplot+[only marks,mark=*,mark size=1.6pt,qdeep]
+    coordinates {(0,0.0625)(1,0.4727)(2,0.9084)(3,0.9613)(4,0.5806)(5,0.1255)(6,0.0466)};
+  \draw[dashed,qgray] (axis cs:1,0) -- (axis cs:1,1);
+  \draw[dashed,qgray] (axis cs:3,0) -- (axis cs:3,0.9613);
+  \node[font=\small,qdeep] at (axis cs:3.35,0.72) {$k_0=3$};
+\end{axis}
+\end{tikzpicture}
+\caption{成功概率 $P_{\mathrm{succ}}(k)=\sin^{2}((2k+1)\theta)$ 随迭代次数的振荡。
+$N=4$：$k_0=1$ 时恰为 $1$，$k=2$ 时跌回 $1/4$；$N=16$：$k_0=3$ 时达 $96.1\%$。
+两条曲线都是正弦振荡，印证“过度迭代会把振幅转走”。}
+\label{fig:ch9-success}
+\end{figure}
+
+\begin{qexample}{扩散算子的矩阵验证}
+取 $n=2$。通过 $4\times4$ 矩阵乘法验证式 \eqref{eq:ch9-diffusion-h}：
+$\Hh^{\ot2}\bigl(2\proj{00}-\Id\bigr)\Hh^{\ot2}=2\op{s}{s}-\Id$；并验证相位 oracle
+$O_f=\Id-2\op{11}{11}$ 的矩阵是 $\diag(1,1,1,-1)$。
+\sikao{把三个因子都写成 $4\times4$ 矩阵：$\Hh^{\ot2}$ 是 $\frac12$ 乘各元素为
+$\pm1$ 的矩阵（第一列全 $+1$）；$2\proj{00}-\Id=\diag(1,-1,-1,-1)$；直接相乘，
+再与 $2\op{s}{s}-\Id=\frac12 J-\Id$（$J$ 为全 1 矩阵）逐元素对比。}
+\jiexi
+\[
+\Hh^{\ot2}=\frac12\pmat{1&1&1&1\\1&-1&1&-1\\1&1&-1&-1\\1&-1&-1&1},
+\qquad
+2\proj{00}-\Id=\pmat{1&0&0&0\\0&-1&0&0\\0&0&-1&0\\0&0&0&-1}.
+\]
+记 $A=\Hh^{\ot2}\bigl(2\proj{00}-\Id\bigr)\Hh^{\ot2}$，利用 $\Hh^{\ot2}$ 的行正交性
+（$\Hh^{2}=2\Id$，即 $\sum_{k}H_{ik}H_{jk}=2\delta_{ij}$，且第一列 $H_{i1}=1$），
+其 $(i,j)$ 元素为
+\begin{align*}
+A_{ij}&=\frac14\sum_{k,l}H_{ik}H_{jl}\,\bigl(2\proj{00}-\Id\bigr)_{kl}
+=\frac14\Bigl[2H_{i1}H_{j1}-\sum_{k}H_{ik}H_{jk}\Bigr]\\
+&=\frac14\bigl[2-2\delta_{ij}\bigr]=\frac12\bigl(1-\delta_{ij}\bigr),
+\end{align*}
+即对角线为 $0$、非对角线为 $1/2$，恰是 $\frac12 J-\Id=2\op{s}{s}-\Id$（
+$\op{s}{s}=\frac14 J$）。逐元素验证完毕。
+oracle 部分：$\op{11}{11}$ 是只有 $(4,4)$ 位置为 $1$ 的矩阵，故
+$\Id-2\op{11}{11}$ 把第 $4$ 个对角元改成 $1-2=-1$，即 $\diag(1,1,1,-1)$，与
+例题 9.3 一致。
+\pingzhu{矩阵验证的价值在于“安心”：几何论证说 $D$ 是反射，矩阵验算把它落到了
+$\Hh$、$\X$、受控 $\Z$ 这些真实存在的门之上。两者合起来就是 Grover 电路正确性的
+完整证据链。}
+\end{qexample}
+
+\section{最优性与应用}\label{sec:ch9-opt}
+
+\subsection{\texorpdfstring{$\Omega(\sqrt N)$ 下界：Grover 已经最优}{Ω(√N) 下界：Grover 已经最优}}
+
+一个自然的问题是：还能更快吗？答案是否定的。Bennett、Bernstein、Brassard 与
+Vazirani 在 1997 年证明了下述定理。
+
+\begin{theorem}[搜索问题的量子下界（BBBV）]\label{thm:ch9-lower}
+在 oracle 模型中，任何以常数（如 $2/3$）概率找到 $M=1$ 个标记项的量子算法，都需要
+$\Omega(\sqrt N)$ 次 oracle 查询。因此 Grover 算法的 $\bigO{\sqrt N}$ 是
+\emph{渐近最优}的。
+\end{theorem}
+
+下界的直觉可以这样体会。算法开始时，标记态的振幅只有 $\sin\theta=1/\sqrt N$；每次
+查询是一个“局域”操作（oracle 只是给基矢变号，而两次查询之间的幺正运算不依赖 $f$），
+它最多能把标记态的振幅增加 $\bigO{1/\sqrt N}$ 的量级（把非标记方向的振幅“搬运”到
+标记方向，一次最多搬运正比于 $\sqrt{1/N}$ 的份额）。要让标记振幅累积到 $\Omega(1)$
+从而以常数概率测得标记项，至少需要 $\Omega(\sqrt N)$ 次搬运。Grover 的几何图像说明
+这个下界是紧的：每次迭代恰好旋转 $2\theta\approx2/\sqrt N$，$k\approx\frac{\pi}{4}
+\sqrt N$ 次后抵达目标。严格的证明使用“混合论证”（hybrid method）逐步比较相邻查询
+次数下算法状态的相似度，超出本书范围，但结论值得铭记：\emph{非结构化搜索的平方根
+加速就是量子力学的极限}。
+
+\begin{table}[htbp]
+\centering
+\caption{经典搜索与 Grover 算法的查询次数对比（$M=1$）}
+\label{tab:ch9-comparison}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+规模 $N$ & 经典期望查询 $\approx(N+1)/2$ & Grover 迭代 $k_0$ & 加速比（近似） \\
+\midrule
+$10^{2}$ & $5\times10^{1}$ & $7$ & $7$ 倍 \\
+$10^{4}$ & $5\times10^{3}$ & $78$ & $64$ 倍 \\
+$10^{6}$ & $5\times10^{5}$ & $785$ & $637$ 倍 \\
+$10^{8}$ & $5\times10^{7}$ & $7853$ & $6367$ 倍 \\
+$10^{12}$ & $5\times10^{11}$ & $785398$ & $6.4\times10^{5}$ 倍 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:ch9-comparison} 的规律一目了然：经典查询随 $N$ 线性增长，Grover 随
+$\sqrt N$ 增长，$N$ 越大加速越显著。同时要注意两点：第一，Grover 是“多项式级”
+加速而非“指数级”加速，它不改变问题的复杂度类，但常数意义上把 $10^{12}$ 规模的问题
+从“不可能”变成“可行”；第二，加速的代价是查询必须\emph{相干}进行——$k_0$ 次查询
+之间不能测量，整个演化是“并行询问、干涉取答案”。
+
+\subsection{派生应用}
+
+Grover 迭代的“振幅放大”思想可以脱离搜索原题，成为一台通用引擎。
+
+\begin{itemize}
+\item \textbf{最小值搜索}（Dürr--Høyer）：在 $N$ 个无序的数中找最小值。经典需要
+$\Omega(N)$ 次比较；量子算法以 Grover 为子程序反复搜索“比当前记录更小的元素”，
+期望 $\bigO{\sqrt N}$ 次查询即得最小值。
+\item \textbf{量子计数}（Brassard--Høyer--Tapp）：只知道存在标记项、不知道 $M$ 时，
+如何估计 $M$？注意 Grover 迭代的旋转角是 $2\theta$ 而 $\sin\theta=\sqrt{M/N}$——用
+第 7 章的量子相位估计测出 $G$ 的旋转角，就能读出 $\theta$ 从而估计 $M$。对固定的
+相对误差，查询次数仍为 $\bigO{\sqrt N}$ 量级。它恰好补齐了 Grover 算法的前提
+“$M$ 已知”。
+\item \textbf{碰撞问题}（Brassard--Høyer--Tapp）：给定 $r$ 对 $1$ 的函数 $f$，
+找一对 $x\ne y$ 满足 $f(x)=f(y)$。经典生日攻击需 $\Theta(N^{1/2})$ 次查询，量子
+算法只需 $\bigO{N^{1/3}}$。碰撞搜索与哈希安全、密码分析直接相关。
+\item \textbf{振幅放大}（Brassard--Høyer--Tapp）：若一个量子算法以概率 $p$ 成功，
+振幅放大把它提高到接近 $1$，代价是重复 $\bigO{1/\sqrt p}$ 次——Grover 就是
+$p=M/N$ 的特例。任何“有成功概率的量子算法”都能被平方根加速。
+\end{itemize}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 非结构化搜索：$N$ 项中 $M$ 个标记项，只能通过 oracle 查询 $f$；一次经典查询
+  至多排除一个元素，故经典需要 $\Omega(N)$ 次查询（期望 $(N+1)/(M+1)$）。
+  \item 几何核心：目标叠加 $\ket{\alpha}$、非目标叠加 $\ket{\beta}$ 张成二维平面；
+  初始态 $\ket{s}=\sqrt{M/N}\ket{\alpha}+\sqrt{(N-M)/N}\ket{\beta}$，设
+  $\sin\theta=\sqrt{M/N}$，则 $\ket{s}=\sin\theta\ket{\alpha}+\cos\theta\ket{\beta}$
+  与 $\ket{\beta}$ 轴夹角 $\theta$。
+  \item 相位 oracle $O_f=\Id-2\Pi_X$ 是绕 $\ket{\beta}$ 的反射；扩散算子
+  $D=2\op{s}{s}-\Id$ 是绕 $\ket{s}$ 的反射（反射公式：平行分量保持、垂直分量变号）。
+  \item 两次反射复合为旋转 $2\theta$：$G=DO$ 把 $\ket{s}$ 转到角度
+  $(2k+1)\theta$，成功概率 $\sin^{2}((2k+1)\theta)$；最优次数
+  $k_0=\lfloor\pi/(4\theta)\rfloor\approx\frac{\pi}{4}\sqrt{N/M}$，成功率
+  $\ge1-M/N$；$N=4,M=1$ 时 $\theta=\pi/6$，一次迭代必成。
+  \item 电路：相位 oracle 用 $\ket{-}$ 目标线的相位反冲（多层 $\X$+受控 $Z$ 技巧）；
+  扩散算子 $D=\Hh^{\ot n}(2\proj{0^{\ot n}}-\Id)\Hh^{\ot n}$，中间层由 $\X$ 层、
+  多层受控 $\Z$、$\X$ 层实现。
+  \item 最优性：BBBV 下界 $\Omega(\sqrt N)$ 说明平方根加速已是极限；派生应用包括
+  最小值搜索、量子计数、碰撞问题与一般振幅放大。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\paragraph*{基础题}
+\item 设 $N=4$、标记项为 $\ket{01}$。写出 oracle 矩阵 $O_f=\Id-2\op{01}{01}$，验证
+它是 $\diag(1,-1,1,1)$。（提示：$\op{01}{01}$ 只在第 $(2,2)$ 位置为 $1$。）
+\item 设 $N=8$、$M=1$。求 $\theta=\arcsin(1/\sqrt8)$、$k_0$ 与成功概率。
+（提示：$k_0=\lfloor\pi/(4\theta)\rfloor=2$，成功概率 $\sin^{2}(5\theta)\approx0.945$。）
+\item 证明 $D=2\op{s}{s}-\Id$ 是幺正且 Hermitian 的，并求其特征值。
+（提示：用反射公式 $D^{2}=\Id$。）
+\item 证明相位 oracle $O_f$ 满足 $O_f^{2}=\Id$ 且 $O_f^{\dagger}=O_f$，即它是幺正
+且自逆的。（提示：用式 \eqref{eq:ch9-oracle-operator} 与 $\Pi_X^{2}=\Pi_X$。）
+\paragraph*{进阶题}
+\item 用数学归纳法证明 $G^{k}\ket{s}=\sin((2k+1)\theta)\ket{\alpha}
++\cos((2k+1)\theta)\ket{\beta}$。（提示：以 \cref{thm:ch9-rotation} 的旋转性质为
+归纳步。）
+\item 用平面几何证明：关于夹角为 $\varphi$ 的两条直线的两次反射的复合，是把每个方向
+旋转 $2\varphi$ 的旋转。（提示：设入射方向与第一条反射轴夹角为 $\delta$，依次跟踪
+$\delta\to-\delta\to 2\varphi+\delta$。）
+\item 设 $N=4$、$M=2$（标记 $\ket{01},\ket{10}$）。求 $\theta$、$k_0$ 与成功概率，
+并与经典一次抽样的成功概率 $M/N=1/2$ 比较，解释为何此时 Grover 没有优势。
+（提示：$\theta=\pi/4$，$k_0=1$，$P_{\text{succ}}=\sin^{2}(3\pi/4)=1/2$。）
+\paragraph*{挑战题}
+\item 对 $N=4,M=1$ 计算 $G^{2}\ket{s}$，解释“过度迭代”现象；并证明成功概率
+$\sin^{2}((2k+1)\theta)$ 作为 $k$ 的函数是周期函数，求其周期。
+（提示：$G^{2}\ket{s}=\sin(5\pi/6)\ket{\alpha}+\cos(5\pi/6)\ket{\beta}$；使
+$(2(k+T)+1)\theta=(2k+1)\theta+2\pi$ 的最小正整数 $T$ 即周期，$N=4$ 时 $T=3$。）
+\end{enumerate}

@@ -1,0 +1,271 @@
+% ======================================================================
+% 附录 A：数学工具箱与公式速查
+% ======================================================================
+\chapter{数学工具箱与公式速查}
+
+本附录汇总全书反复使用的公式、算法与记号，供读者随时查阅。各节的编号与正文相互
+呼应：正文首次使用某公式时通常会注明“见附录 A”。
+
+\section{三角、复数与级数}
+
+\subsection{欧拉公式族}
+
+\[
+\e^{\im\theta}=\cos\theta+\im\sin\theta,\qquad
+\e^{-\im\theta}=\cos\theta-\im\sin\theta,
+\]
+\[
+\cos\theta=\frac{\e^{\im\theta}+\e^{-\im\theta}}{2},\qquad
+\sin\theta=\frac{\e^{\im\theta}-\e^{-\im\theta}}{2\im}.
+\]
+
+常用和角与倍角公式：
+\begin{align*}
+\sin(\alpha\pm\beta)&=\sin\alpha\cos\beta\pm\cos\alpha\sin\beta,\\
+\cos(\alpha\pm\beta)&=\cos\alpha\cos\beta\mp\sin\alpha\sin\beta,\\
+\sin 2\theta&=2\sin\theta\cos\theta,\qquad
+\cos 2\theta=\cos^2\theta-\sin^2\theta=1-2\sin^2\theta.
+\end{align*}
+
+\subsection{几何级数与单位根}
+
+等比数列求和（$r\neq1$）：
+\[
+\sum_{k=0}^{n-1}r^{k}=\frac{1-r^{n}}{1-r},
+\qquad\text{当}\ \abs r<1:\ \sum_{k=0}^{\infty}r^{k}=\frac{1}{1-r}.
+\]
+单位根正交性（量子傅里叶变换的核心恒等式，$m$ 为整数）：
+\[
+\sum_{k=0}^{N-1}\e^{2\pi\im km/N}
+=\sum_{k=0}^{N-1}\wN^{km}
+=\begin{cases}N, & m\equiv 0\ (\mathrm{mod}\ N),\\ 0, & \text{其他}.\end{cases}
+\]
+
+二项式定理：
+\[
+(a+b)^n=\sum_{k=0}^{n}\binom{n}{k}a^{n-k}b^{k},\qquad
+\binom{n}{k}=\frac{n!}{k!(n-k)!}.
+\]
+
+\subsection{常用泰勒展开}
+
+\[
+\e^{x}=\sum_{k=0}^{\infty}\frac{x^k}{k!},\qquad
+\sin x=\sum_{k=0}^{\infty}(-1)^k\frac{x^{2k+1}}{(2k+1)!},\qquad
+\cos x=\sum_{k=0}^{\infty}(-1)^k\frac{x^{2k}}{(2k)!},
+\]
+\[
+\frac{1}{1-x}=\sum_{k=0}^{\infty}x^{k}\ \ (\abs x<1),\qquad
+\ln(1+x)=\sum_{k=1}^{\infty}(-1)^{k+1}\frac{x^k}{k}\ \ (\abs x<1).
+\]
+由第一个展开式取 $x=\im\theta$ 并按 $\im^{2}=-1$ 合并，即得欧拉公式（见第 2 章
+定理 \ref{thm:euler} 的证明）。
+
+\section{二进制与二进制小数}
+
+一个 $n$ 位二进制整数 $j=j_1j_2\cdots j_n$（$j_l\in\{0,1\}$）的数值为
+\[
+j=\sum_{l=1}^{n}j_l\,2^{n-l}=j_1 2^{n-1}+j_2 2^{n-2}+\cdots+j_n.
+\]
+一个二进制小数 $0.\varphi_1\varphi_2\cdots\varphi_n$ 的数值为
+\[
+0.\varphi_1\varphi_2\cdots\varphi_n=\sum_{l=1}^{n}\frac{\varphi_l}{2^{l}}
+=\frac{\varphi_1}{2}+\frac{\varphi_2}{4}+\cdots+\frac{\varphi_n}{2^n}.
+\]
+因此任何分母为 $2^n$ 的数 $\varphi/2^n$ 都可以写成 $n$ 位二进制小数；反过来，
+$0.\varphi_1\cdots\varphi_n\times 2^{n}$ 等于把小数“左移” $n$ 位得到的整数
+$\varphi_1\varphi_2\cdots\varphi_n$。这是第 7 章相位估计把测量结果解释为相位的基础。
+
+\begin{qexample}{二进制小数的换算}
+把 $\varphi=\frac{5}{8}$ 写成三位二进制小数。
+\sikao{逐位判断：比较 $\varphi$ 与 $\frac12$、$\frac14$ 等。}
+\jiexi $\varphi=\frac{5}{8}=\frac12+\frac18$，故
+$\varphi=0.101_{(2)}$。验证：$0.101_{(2)}=\frac12+\frac04+\frac18=\frac58$。乘以
+$2^3=8$ 得整数 $101_{(2)}=5$，与 $\varphi\times 8=5$ 一致。
+\end{qexample}
+
+\section{连分数算法}
+
+任何有理数 $x$ 都可以写成连分数
+\[
+x=a_0+\cfrac{1}{a_1+\cfrac{1}{a_2+\cfrac{1}{\ddots+\cfrac{1}{a_k}}}}=[a_0;a_1,a_2,\dots,a_k],
+\]
+其中 $a_0\in\ZZ$，$a_1,\dots,a_k$ 为正整数。展开算法就是辗转相除：记
+$x_0=x$，令 $a_i=\lfloor x_i\rfloor$，再令 $x_{i+1}=1/(x_i-a_i)$，直到余数为零。
+
+\begin{qexample}{把 $\frac{13}{15}$ 展开为连分数并求各收敛子}
+\sikao{按“取整—取倒数”循环执行，收敛子用递推公式逐层计算。}
+\jiexi 辗转相除：$\frac{13}{15}=0+\frac{1}{15/13}$，而 $\frac{15}{13}=1+\frac{2}{13}$，
+$\frac{13}{2}=6+\frac{1}{2}$，$2=2+0$。故
+\[
+\frac{13}{15}=[0;1,6,2].
+\]
+收敛子（把连分数在某层截断得到的分数）按递推 $p_k=a_kp_{k-1}+p_{k-2}$、
+$q_k=a_kq_{k-1}+q_{k-2}$（初始 $p_{-2}=0,p_{-1}=1,q_{-2}=1,q_{-1}=0$）计算：
+\begin{center}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$k$ & 0 & 1 & 2 & 3 \\
+\midrule
+$a_k$ & 0 & 1 & 6 & 2 \\
+$p_k/q_k$ & $0/1$ & $1/1$ & $6/7$ & $13/15$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\pingzhu{第 8 章 Shor 算法的经典后处理正是这样工作的：相位估计给出
+$s/r$ 的一个近似值，其连分数展开的某个收敛子 $p/q$ 以高概率恰好给出分母
+$q=r$（$s$ 与 $r$ 互素时），从而恢复周期。}
+\end{qexample}
+
+\section{数论速览}
+
+\textbf{同余}：$a\equiv b\ (\mathrm{mod}\ N)$ 意为 $N$ 整除 $a-b$。模运算下加减乘
+都可自由进行：若 $a\equiv b$、$c\equiv d$，则 $a+c\equiv b+d$、$ac\equiv bd$
+（均模 $N$）。
+
+\textbf{最大公约数} $\gcd(a,b)$：用欧几里得算法（辗转相除）高效计算：
+\[
+\gcd(a,b)=\gcd(b,a\ \mathrm{mod}\ b),
+\]
+反复取模直至余数为零。
+
+\begin{qexample}{欧几里得算法}
+求 $\gcd(21,15)$。
+\jiexi
+$21=1\times15+6$；$15=2\times6+3$；$6=2\times3+0$。故 $\gcd(21,15)=3$。
+\end{qexample}
+
+\textbf{费马小定理}：若 $p$ 为素数且 $p\nmid a$，则 $a^{p-1}\equiv1\ (\mathrm{mod}\ p)$。
+\textbf{欧拉定理}：若 $\gcd(a,N)=1$，则 $a^{\varphi(N)}\equiv1\ (\mathrm{mod}\ N)$，
+其中 $\varphi(N)$ 是欧拉函数（与 $N$ 互素且小于 $N$ 的正整数个数；
+$N=pq$ 时 $\varphi(N)=(p-1)(q-1)$）。
+
+\section{群论速览}
+
+\begin{definition}[群]
+集合 $G$ 连同其上的二元运算 $\cdot$ 构成一个\textbf{群}，若满足：(1) 封闭性；
+(2) 结合律 $a\cdot(b\cdot c)=(a\cdot b)\cdot c$；(3) 存在单位元 $e$ 使
+$e\cdot a=a\cdot e=a$；(4) 每个元素 $a$ 有逆元 $a^{-1}$ 使 $a\cdot a^{-1}=e$。
+若运算还满足交换律，称为\textbf{交换群}（阿贝尔群）。
+\end{definition}
+
+本书涉及的两个群：加法群 $\ZZ_N$（模 $N$ 加法的剩余类，$N$ 阶）与乘法群
+$\ZZ_N^{*}$（与 $N$ 互素的剩余类在模 $N$ 乘法下成群，阶为 $\varphi(N)$）。
+元素 $a\in G$ 的\textbf{阶}是使 $a^{r}=e$ 的最小正整数 $r$。
+
+\begin{theorem}[Lagrange 定理（陈述）]
+有限群 $G$ 的任何子群 $H$ 的阶整除 $G$ 的阶。特别地，任何元素 $a$ 的阶 $r$ 整除
+$\abs{G}$：$r\mid \abs G$。
+\end{theorem}
+
+于是对 $a\in\ZZ_N^{*}$ 有 $r\mid\varphi(N)$，欧拉定理即其直接推论。第 8 章中，
+模指数函数 $f(x)=a^x\ \mathrm{mod}\ N$ 的周期正是 $a$ 在 $\ZZ_N^{*}$ 中的阶。
+
+\section{常用矩阵与公式}
+
+\subsection{Pauli 矩阵}
+
+\[
+\X=\pmat{0&1\\1&0},\qquad
+\Y=\pmat{0&-\im\\ \im&0},\qquad
+\Z=\pmat{1&0\\0&-1},
+\]
+基本性质：
+\[
+\X^2=\Y^2=\Z^2=\Id,\qquad \X\Y=\im\Z,\quad \Y\Z=\im\X,\quad \Z\X=\im\Y
+\]
+（后三式循环成立，反序取负号）。迹全为零，行列式全为 $-1$，特征值均为 $\pm1$。
+
+\subsection{常用单比特门}
+
+\[
+\Hh=\frac{1}{\sqrt2}\pmat{1&1\\1&-1},\qquad
+S=\pmat{1&0\\0&\im},\qquad
+T=\pmat{1&0\\0&\e^{\im\pi/4}},
+\]
+\[
+\Rx{\theta}=\e^{-\im\theta\X/2}=\pmat{\cos\frac\theta2&-\im\sin\frac\theta2\\
+-\im\sin\frac\theta2&\cos\frac\theta2},
+\]
+\[
+\Ry{\theta}=\e^{-\im\theta\Y/2}=\pmat{\cos\frac\theta2&-\sin\frac\theta2\\
+\sin\frac\theta2&\cos\frac\theta2},
+\qquad
+\Rz{\theta}=\e^{-\im\theta\Z/2}=\pmat{\e^{-\im\theta/2}&0\\0&\e^{\im\theta/2}}.
+\]
+这些指数形式由公式 $\e^{\im\theta P}=\cos\theta\,\Id+\im\sin\theta\,P$
+（$P^2=\Id$ 时成立）直接得到，推导见第 5 章。
+
+\subsection{迹、张量积与谱分解}
+
+\[
+\Tr(AB)=\Tr(BA),\qquad \Tr(A\ot B)=\Tr(A)\,\Tr(B),\qquad \Tr(\proj{\psi})=\ip{\psi}{\psi},
+\]
+\[
+(A\ot B)(C\ot D)=AC\ot BD,\qquad \adj{(A\ot B)}=\adj A\ot\adj B .
+\]
+正规矩阵的谱分解：$A=\sum_i\lambda_i\proj{u_i}$，其中 $\{\ket{u_i}\}$ 是特征向量的
+规范正交基。由此可得函数演算：$f(A)=\sum_i f(\lambda_i)\proj{u_i}$。
+
+\subsection{施密特分解}
+
+\begin{theorem}[施密特分解]
+任意双粒子纯态 $\ket{\psi}\in\calH_A\ot\calH_B$ 都存在规范正交基
+$\{\ket{u_i}\}\subset\calH_A$、$\{\ket{v_i}\}\subset\calH_B$ 与非负实数
+$s_i\ge0$，使
+\[
+\ket{\psi}=\sum_{i}s_i\ket{u_i}\ot\ket{v_i},\qquad \sum_i s_i^2=1.
+\]
+系数个数 $r$ 称为施密特秩；$\ket\psi$ 为乘积态当且仅当 $r=1$。
+\end{theorem}
+
+\section{各章练习题答案与提示}
+
+以下给出第 1、2 章习题的完整答案。第 3--14 章的习题按“学完即练”的原则编排，提示或
+答案直接附于各章习题题干之后，请回各章核对。强烈建议先独立完成习题，再核对答案。
+
+\subsection*{第 1 章}
+
+\begin{enumerate}[label=习题 1.\arabic*]
+\item 列出 $x,y$ 的四种取值，逐一验证 $x\wedge y=\neg(\neg x\vee\neg y)$ 两列相同。
+\item 用 $\neg x$、$\neg y$、两个 $\mathsf{AND}$、一个 $\mathsf{OR}$：
+$s=(x\wedge\neg y)\vee(\neg x\wedge y)$。
+\item $a\oplus b\oplus b=a\oplus(b\oplus b)=a\oplus0=a$。Toffoli 门作用两次，输出
+比特经历 $z\to z\oplus xy\to z$，与例 1.2 的推导一致。
+\item $A_1=A_2=\frac12$：$P=1$、$P_{\text{经典}}=\frac12$，差 $\frac12$（相长干涉）；
+$A_2=-\frac12$：$P=0$，差 $-\frac12$（完全相消）。
+\item 取 $\alpha=\frac12$、$\beta=\frac{\sqrt3}{2}$（或其他满足
+$\abs\beta^2=\frac34$ 的值）。
+\item $n=30$：$30^{10}\approx5.9\times10^{14}>2^{15}\approx3.3\times10^4$；
+$n=100$：$100^{10}=10^{20}>2^{50}\approx1.1\times10^{15}$。两种规模下都是
+$n^{10}$ 更大（转折点在 $n\approx150$，见例 2.10）。
+\item 该实验任务是“随机量子线路的输出采样”：对 53 比特随机线路采样一百万次，
+Sycamore 芯片约用 200 秒，而当时估计最强超算需约一万年。选它的原因：问题是
+为检验量子优越性专门设计的、有明确的经典困难性论证，且输出可验证。
+\item 提示：测量把“未知状态”变成“已知但随机”的状态，信息由系统流向外界，
+是信息的\textbf{读出}；擦除是把已知状态重置为固定状态，减少系统状态空间，
+是信息的\textbf{压缩}。读出不压缩状态空间，故不消耗 Landauer 能量。
+\end{enumerate}
+
+\subsection*{第 2 章}
+
+\begin{enumerate}[label=习题 2.\arabic*]
+\item $z=\frac{1+\im}{1-\im}\cdot\frac{1+\im}{1+\im}=\frac{2\im}{2}=\im$，故
+$\abs z=1$，$\arg z=\frac\pi2$。
+\item $\e^{\im\pi/4}=\frac{\sqrt2}{2}+\im\frac{\sqrt2}{2}$；
+$\bigl(\e^{\im\pi/4}\bigr)^8=\e^{2\pi\im}=1$。
+\item $\braket{+}{-}=\frac12(1-1)=0$ 且二者范数均为 1，故为规范正交基。坐标：
+$\braket{+}{v}=\frac{3}{\sqrt2}$，$\braket{-}{v}=-\frac1{\sqrt2}$。
+\item 特征值 $\lambda=1$（特征向量 $\ket{+}$）与 $\lambda=-1$（特征向量
+$\ket{-}$）；谱分解 $\X=\proj{+}-\proj{-}$。
+\item 在 $U\ket v=\lambda\ket v$ 两边取范数：$\norm v=\abs\lambda\norm v$，
+而 $\ket v\neq0$，故 $\abs\lambda=1$。
+\item $(\Hh\ot\Hh)\ket{01}=\ket{+}\ket{-}=\frac12(\ket{00}-\ket{01}+\ket{10}-\ket{11})$。
+\item $\Prb(\text{乙}\mid\text{指认乙})=\frac{0.8\times0.15}{0.8\times0.15+
+0.2\times0.85}\approx41.4\%$。
+\item $B=\sum_iX_i$，由期望线性性与独立性：
+$\Exp B=np$，$\Var B=np(1-p)$。
+\item $n!\le n^n$，故 $\log(n!)\le n\log n$。
+\item $P^2=P$ 且 $P\ket v=\lambda\ket v$ 得 $\lambda^2=\lambda$，故
+$\lambda\in\{0,1\}$；迹等于特征值之和，非零特征值个数即值域维数（秩）。
+\end{enumerate}

@@ -1,0 +1,861 @@
+% ======================================================================
+% 第 8 章 Shor 算法：分解大整数
+% ======================================================================
+% 本章自定义宏（\qXxx 前缀避免冲突；providecommand 保证重复 include 安全）
+\providecommand{\qQFT}{\operatorname{QFT}}
+\providecommand{\qQPE}{\operatorname{QPE}}
+
+\chapter{Shor 算法：分解大整数}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 讲清 RSA 公钥密码的原理，以及它为何把安全性押在“大整数分解很难”上；
+  \item 熟练计算模乘、模指数与“阶”（周期），会运用欧拉定理与费马小定理；
+  \item 完整推导“周期 $\Rightarrow$ 因子”的核心引理，并用欧几里得算法手算 gcd；
+  \item 验证 $U_a$ 的本征态与特征值，理解“$\ket1$ 是全部本征态的均匀叠加”这一关键
+  技巧，并用 QPE 读出相位 $s/r$；
+  \item 掌握连分数算法，能从测量值 $\hat\varphi$ 恢复周期 $r$，并解释坏情况的概率
+  为何可控；
+  \item 完整走通 $N=15$、$a=7$ 的全流程数值推演，说出 Shor 算法的复杂度
+  $\bigO{n^3}$ 及其里程碑实验。
+\end{itemize}
+\end{goals}
+
+1994 年，AT\&T 实验室的数学家 Peter Shor 证明：量子计算机可以在多项式时间内分解
+大整数。消息传开，整个密码学界为之一震——因为今天互联网上无处不在的 RSA 加密，其
+安全性恰恰建立在“大整数分解很难”这一假设上。本章是全书的高潮：我们把第 6 章的
+黑箱技巧、第 7 章的量子傅里叶变换与相位估计全部装配起来，实现一次完整的“降维打击”。
+
+Shor 算法的智慧可以用一句话概括：\emph{分解很难，找周期不难——而量子计算机恰好擅长
+找周期}。全章就沿着这条“翻译链”展开：
+\[
+\text{分解 }N\ \xrightarrow{\text{数论}}\ \text{求 }a\text{ 模 }N\text{ 的阶 }r
+\ \xrightarrow{\text{量子}}\ \text{估计相位 }s/r
+\ \xrightarrow{\text{连分数}}\ \text{恢复 }r
+\ \xrightarrow{\gcd}\ \text{因子}.
+\]
+每一环都只用到你已经学过的工具，请放心跟进。
+
+\section{RSA 与分解难题}
+
+\subsection{公钥密码与 RSA}
+
+加密通信的古老难题是\textbf{密钥分发}：通信双方要共享一把密钥，可他们第一次联系时
+又只能通过公开信道——这岂不是要先安全地传一把钥匙，才能安全地传信？1977 年
+Rivest、Shamir 与 Adleman 提出的 RSA 方案巧妙地绕开了这个死结：\emph{加密用的钥匙
+可以公开，解密用的钥匙只有接收方知道}。
+
+RSA 的构造（教科书版本）如下：
+\begin{enumerate}
+  \item \textbf{密钥生成}：随机取两个大素数 $p,q$（如各 $1024$ 位），令 $n=pq$，
+  $\varphi(n)=(p-1)(q-1)$；取与 $\varphi(n)$ 互素的公开指数 $e$，并求 $e$ 模
+  $\varphi(n)$ 的逆 $d$（即 $ed\equiv1\pmod{\varphi(n)}$）。
+  \item \textbf{公钥} $(n,e)$ 公开，\textbf{私钥} $d$ 保密（$p,q$ 用后销毁）。
+  \item \textbf{加密}：把明文编码成整数 $m<n$，密文为 $c=m^{e}\bmod n$。
+  \item \textbf{解密}：接收方计算 $m=c^{d}\bmod n$。
+\end{enumerate}
+
+解密能还原明文，靠的是欧拉定理（8.2 节）：$ed=1+k\varphi(n)$，故
+$c^{d}=m^{ed}=m^{1+k\varphi(n)}\equiv m\pmod n$。攻击者能看到 $(n,e)$，想解密就必须
+求出 $d$，即求出 $\varphi(n)$；而
+\[
+\varphi(n)=(p-1)(q-1)=n-p-q+1
+\]
+一旦知道，就同时知道了 $p+q$ 与 $pq=n$，于是 $p,q$ 是二次方程
+$x^{2}-(p+q)x+n=0$ 的两个根——\emph{求私钥与分解 $n$ 基本等价}。这就是 RSA 把全部
+安全性押在“分解大整数”上的原因。
+
+\begin{qexample}{RSA 的最小完整实例}
+取 $p=3$、$q=5$。构造 RSA 的密钥，加密明文 $m=2$ 再解密还原。
+\sikao{按构造四步走：$n$、$\varphi(n)$、互素的 $e$、$e$ 的模逆 $d$。数很小，全部
+手算。}
+\jiexi $n=15$，$\varphi(15)=(3-1)(5-1)=8$。取 $e=3$（与 $8$ 互素），求 $d$ 使
+$3d\equiv1\pmod8$：$3\times3=9\equiv1$，故 $d=3$。公钥 $(15,3)$，私钥 $3$。
+加密：$c=m^{e}=2^{3}=8\pmod{15}$。解密：$c^{d}=8^{3}=512=34\times15+2\equiv2\pmod{15}$，
+还原明文 $2$。
+\pingzhu{本例里 $e=d=3$ 纯属巧合（$3$ 是模 $8$ 下的“自逆元”）。真实 RSA 中 $n$ 是
+上千位的数，唯一“算不出来”的一步是：从 $n$ 反推 $p,q$。用 $p=3,q=5$ 能分解 $15$，
+但若 $n$ 是两个 $1024$ 位素数之积，经典计算机就望洋兴叹了——这正是 Shor 算法瞄准
+的靶子。}
+\end{qexample}
+
+\subsection{经典分解算法有多难}
+
+设 $N$ 是 $n$ 位整数（$n\approx\log_2 N$）。衡量算法效率只看它随 $n$ 增长的方式。
+已知最好经典算法的复杂度如下表：
+
+\begin{table}[htbp]
+\centering
+\caption{分解 $N$（$n=\log_2 N$ 位）的算法复杂度对比}
+\label{tab:ch8-classic}
+\begin{tabular}{@{}lll@{}}
+\toprule
+算法 & 复杂度 & 说明 \\
+\midrule
+试除法 & $\bigO{2^{n/2}}$ & 逐个整数试除到 $\sqrt N$，最简单 \\
+Pollard $\rho$ & $\bigO{2^{n/4}}$ & 随机算法，仍是“指数的一半” \\
+二次筛（QS） & $\e^{\bigO{\sqrt{n\ln n}}}$ & 20 世纪 90 年代实用 \\
+一般数域筛（GNFS） & $\e^{\bigO{n^{1/3}(\ln n)^{2/3}}}$ & 目前经典最好，次指数 \\
+Shor 算法（量子） & $\bigO{n^3}$ & 本章主角，多项式 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+次指数到底意味着什么？2009--2010 年，一个国际合作团队用数域筛分解了 RSA-768
+（768 位，232 位十进制数），动用了上百台机器、约 2000 核年；据估计，分解
+RSA-2048 所需的计算量还要再大十多个数量级。换言之：\emph{经典算法在“永远算不完”
+的边缘挣扎，而每个新纪录都要靠 Moore 定律与更好的算法共同堆出来}。而
+\cref{tab:ch8-classic} 最后一行显示，量子算法只需要 $\bigO{n^3}$ 步——$n$ 从 768
+翻倍到 2048，步数只涨 $8$ 倍。这就是 Shor 算法的震撼之处。
+
+\section{模算术与周期}
+
+\subsection{模乘与模指数}
+
+“模算术”就是带余除法算术：$a\equiv b\pmod N$ 表示 $a,b$ 除以 $N$ 的余数相同，即
+$N\mid(a-b)$。模乘、模加都可以先算再取余，例如 $7\times7=49\equiv4\pmod{15}$。
+本章真正的主角是\textbf{模指数}：计算 $a^{x}\bmod N$。当 $x$ 很大时绝不能傻算
+$a\cdot a\cdots a$，而要用“平方—相乘”法：把指数 $x$ 写成二进制
+$x=\sum_j x_j2^{j}$，则
+\[
+a^{x}=a^{\sum_j x_j 2^{j}}=\prod_{j:\,x_j=1}a^{2^{j}},
+\]
+其中 $a^{2^{j}}$ 只需对 $a$ 反复平方 $j$ 次（每次都对 $N$ 取余防止数变大）。例如
+$13=8+4+1=1101_2$，而 $7^{2}=4$、$7^{4}=16\equiv1$、$7^{8}\equiv1\pmod{15}$，故
+\[
+7^{13}=7^{8}\cdot7^{4}\cdot7^{1}\equiv1\cdot1\cdot7=7\pmod{15},
+\]
+全程最大只出现两位数的中间结果。另一个例子：由费马小定理（稍后）$5^{6}\equiv1
+\pmod7$，$100=6\times16+4$，故 $5^{100}\equiv5^{4}=625\equiv2\pmod7$。
+
+\subsection{周期：阶的定义}
+
+反复乘同一个 $a$，观察序列 $a,a^{2},a^{3},\dots\pmod N$。因为余数只有 $N$ 个，序列
+迟早重复，而且一旦 $a^{i}\equiv a^{j}$（$i<j$）就进入循环。Shor 算法盯上的正是这个
+\textbf{循环的长度}：
+
+\begin{definition}[阶（周期）]\label{def:ch8-order}
+设 $\gcd(a,N)=1$。使 $a^{r}\equiv1\pmod N$ 成立的最小正整数 $r$ 称为 $a$ 模 $N$ 的
+\textbf{阶}（order），记作 $r=\operatorname{ord}_N(a)$，也叫 $a$ 模 $N$ 的\textbf{周期}。
+\end{definition}
+
+\begin{qnotice}{阶为什么存在，又为什么整除 $\varphi(N)$}
+若 $\gcd(a,N)=1$，乘法“$\times a$”在模 $N$ 的余数类上是一个一一对应（可逆：乘上
+$a$ 的模逆就还原），序列 $a,a^2,\dots$ 必然在某处回到 $1$，阶存在。更进一步，欧拉
+定理（8.2.3 节）给出 $a^{\varphi(N)}\equiv1\pmod N$；若 $r$ 是阶，作带余除法
+$\varphi(N)=qr+s$（$0\le s<r$），则 $1\equiv a^{\varphi(N)}=(a^{r})^{q}a^{s}\equiv
+a^{s}\pmod N$，由 $r$ 的最小性知 $s=0$，即 $r\mid\varphi(N)$。寻找周期时只在
+$\varphi(N)$ 的因数里找即可，这是一条重要的搜索范围约束。
+\end{qnotice}
+
+\begin{qexample}{$7^{x}\bmod 15$ 的周期表}
+列出 $7^{x}\bmod15$（$x=0,1,\dots,8$），确认 $7$ 模 $15$ 的阶。
+\sikao{逐项用模乘：每次都“先乘 $7$、再对 $15$ 取余”。数列一旦回到 $1$ 就重复。}
+\jiexi
+\begin{center}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+$x$ & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ & $6$ & $7$ & $8$ \\
+\midrule
+$7^{x}\bmod15$ & $1$ & $7$ & $4$ & $13$ & $1$ & $7$ & $4$ & $13$ & $1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+计算细节：$7^{2}=49\equiv4$，$7^{3}=4\times7=28\equiv13$，$7^{4}=13\times7=91\equiv1$。
+数列在 $x=4$ 处首次回到 $1$，故 $\operatorname{ord}_{15}(7)=4$，周期为 $4$，之后按
+$1,7,4,13$ 循环。与 $\varphi(15)=8$ 对照：$4\mid8$，与上面的注吻合。
+\pingzhu{把这个表记为“周期 $4$”只需一秒，但后面会看到：对经典计算机，当 $N$ 是
+上千位的大数时，这个周期要 $2^{\tilde{O}(n^{1/3})}$ 步才算得出来——找周期和分解一样
+难。量子计算机的突破口就在这里。}
+\end{qexample}
+
+\subsection{欧拉定理与费马小定理}
+
+\begin{theorem}[欧拉定理与费马小定理]\label{thm:ch8-euler}
+(1) \textbf{欧拉定理}：设 $\gcd(a,N)=1$，则 $a^{\varphi(N)}\equiv1\pmod N$，其中
+欧拉函数 $\varphi(N)$ 是与 $N$ 互素的 $1,\dots,N-1$ 中整数的个数；
+(2) \textbf{费马小定理}：设 $p$ 为素数且 $p\nmid a$，则 $a^{p-1}\equiv1\pmod p$。
+\end{theorem}
+
+费马小定理是欧拉定理的特例（$\varphi(p)=p-1$）。欧拉函数的常用公式：
+$\varphi(p)=p-1$；对互异素数 $p,q$，$\varphi(pq)=(p-1)(q-1)$；对素数幂，
+$\varphi(p^{k})=p^{k}-p^{k-1}$。小例：$\varphi(15)=8$，而 $7^{4}\equiv1$，故
+$7^{8}\equiv1\pmod{15}$；$\varphi(21)=12$，$2^{6}=64\equiv1$，故 $2^{12}\equiv1
+\pmod{21}$；费马小定理例：$3^{6}=729=7\times104+1\equiv1\pmod7$。
+
+\begin{remark}[证明思路]
+把与 $N$ 互素的 $\varphi(N)$ 个余数类记作集合 $S=\{u_1,\dots,u_{\varphi(N)}\}$。
+“乘 $a$”把 $S$ 打乱成自己（$a$ 可逆），故 $\prod u_i\equiv\prod(au_i)
+=a^{\varphi(N)}\prod u_i\pmod N$；两边约去与 $N$ 互素的 $\prod u_i$，得
+$a^{\varphi(N)}\equiv1\pmod N$。这个证明与群论中 Lagrange 定理的思路一致：元素的阶
+整除群的阶。
+\end{remark}
+
+\section{从周期到分解}
+
+\begin{qmethod}{把困难的分解问题翻译成简单的周期问题}
+分解 $N$ 之所以难，是因为因子“躲”在乘法的深处；而 Shor 的洞察是：不必直接找因子，
+先随便取一个 $a$，看它反复自乘的\textbf{周期} $r$——周期信息量小、结构规律，且量子
+计算机恰有找周期的利器（QPE）。找到 $r$ 后，因子几乎是“免费”的（本节引理）。翻译
+难题到更易解的语言，是算法设计的第一原则；本章其余部分只是把这条翻译链逐环实现。
+\end{qmethod}
+
+\subsection{核心引理：从周期到因子}
+
+设已找到 $r=\operatorname{ord}_N(a)$。下面这个引理是整条翻译链最“经典”的一环。
+
+\begin{theorem}[周期给出因子]\label{thm:ch8-period-factor}
+设 $N$ 为奇数，$\gcd(a,N)=1$，$r=\operatorname{ord}_N(a)$ 为偶数，且
+$a^{r/2}\not\equiv-1\pmod N$。则 $\gcd(a^{r/2}-1,\,N)$ 与
+$\gcd(a^{r/2}+1,\,N)$ 都是 $N$ 的\textbf{非平凡}因子（既不是 $1$ 也不是 $N$）。
+\end{theorem}
+
+\begin{proof}
+记 $x=a^{r/2}$。整个证明围绕一个恒等式展开：
+\begin{equation}
+x^{2}-1\equiv a^{r}-1\equiv0\pmod N,
+\qquad\text{即}\qquad
+N\mid(x-1)(x+1) .
+\label{eq:ch8-factor}
+\end{equation}
+第一步（\cref{eq:ch8-factor} 本身）：$a^{r}\equiv1$ 是阶的定义，而
+$x^{2}=a^{r}$。
+
+第二步：$N$ 不整除 $x-1$。若 $N\mid(x-1)$，则 $a^{r/2}\equiv1\pmod N$，与 $r$ 是
+“使 $a^{r}\equiv1$ 的\textbf{最小}正整数”矛盾（$r/2<r$）。
+
+第三步：$N$ 不整除 $x+1$。这正是定理的假设 $a^{r/2}\not\equiv-1\pmod N$。
+
+第四步：现在 $N$ 整除乘积 $(x-1)(x+1)$，却不整除任何一个因子。考察
+$d_1=\gcd(x-1,N)$。显然 $d_1\mid N$ 且 $d_1\ne N$（第二步：$N\nmid x-1$）。若
+$d_1=1$，则由 $N\mid(x-1)(x+1)$ 与 $\gcd(x-1,N)=1$，按欧几里得引理（“$N$ 整除
+乘积且与一个因子互素，则必整除另一个因子”，见第 2 章）得 $N\mid(x+1)$，与第三步
+矛盾。故 $1<d_1<N$，$d_1$ 是 $N$ 的非平凡因子。对 $d_2=\gcd(x+1,N)$ 完全对称：
+$d_2<N$（第三步），且若 $d_2=1$ 则 $N\mid(x-1)$ 与第二步矛盾，故 $1<d_2<N$。
+\end{proof}
+
+\begin{remark}[适用范围的边界]
+证明的两处关键假设——$r$ 为偶数、$a^{r/2}\not\equiv-1$——并非总成立，需要预处理兜底：
+若 $N$ 是偶数，直接输出因子 $2$；若 $N$ 是素数幂 $p^{k}$，可用经典算法（开 $k$ 次方
+检验）处理。下面的命题保证：对“$N$ 为奇数且至少含两个不同素因子”的情形，随机选
+$a$ 至少有 $1/2$ 的概率满足两个假设，失败只需换一个 $a$ 重试。
+\end{remark}
+
+\begin{proposition}[坏 $a$ 的概率不超过一半]\label{prop:ch8-gooda}
+设 $N$ 为奇合数且至少含两个不同的素因子。在与 $N$ 互素的 $a$ 中均匀随机选取，则
+$r$ 为偶数且 $a^{r/2}\not\equiv-1\pmod N$ 的概率至少为 $1/2$。
+\end{proposition}
+
+\begin{proof}[证明要点]
+把 $N$ 写成素因子幂的乘积 $N=p_1^{\alpha_1}\cdots p_k^{\alpha_k}$（$k\ge2$）。记
+$r_i=\operatorname{ord}_{p_i^{\alpha_i}}(a)$，则 $r=\operatorname{lcm}(r_1,\dots,r_k)$。
+设 $2^{d_i}$ 是 $r_i$ 的 $2$ 的幂部分，$d=\max_i d_i$，则 $2^{d}$ 是 $r$ 的 $2$ 的幂
+部分。可以验证（中国剩余定理）：$a^{r/2}\equiv-1\pmod N$ 当且仅当\textbf{每个}
+$r_i$ 的 $2$ 的幂部分都恰为 $2^{d}$，即 $d_1=d_2=\cdots=d_k=d$；且 $r$ 为奇数对应
+$d=0$。对所有 $i$ 同时要求 $d_i$ 相等（且等于最大者）是一个强约束，满足它的 $a$ 在
+$(\ZZ/N\ZZ)^{*}$ 中所占比例至多 $2^{-(k-1)}\le\frac12$。余下的 $a$ 要么 $r$ 奇，要么
+$a^{r/2}\not\equiv-1$，其中 $r$ 为偶且 $a^{r/2}\not\equiv-1$ 的比例至少 $\frac12$。
+\end{proof}
+
+用 $N=15$ 检验：与 $15$ 互素的 $a\in\{2,4,7,11,13,14\}$，逐一计算：
+$2$：$2^{4}\equiv1$，$r=4$，$2^{2}=4\not\equiv-1$，有效；
+$4$：$4^{2}\equiv1$，$r=2$，$4\not\equiv-1$，有效；
+$7$：$r=4$，$7^{2}=4\not\equiv-1$，有效；
+$11$：$11^{2}=121\equiv1$，$r=2$，$11\not\equiv-1$，有效；
+$13$：$13^{2}=169\equiv4$，$13^{4}\equiv1$，$r=4$，$13^{2}=4\not\equiv-1$，有效；
+$14\equiv-1$：$r=2$，$14\equiv-1$，无效。六分之五有效，与 $\ge1/2$ 相符。
+
+\subsection{欧几里得算法}
+
+引理把分解归结为求 $\gcd$，而 $\gcd$ 用两千年前的欧几里得算法即可高效计算。算法只
+做一件事：反复带余除法、余数换位，直到余数为 $0$。对输入 $(u,v)$（$u\ge v>0$）：
+\[
+u=q\,v+s,\qquad 0\le s<v,
+\]
+则 $\gcd(u,v)=\gcd(v,s)$（为什么？$u$ 与 $v$ 的公因子集合等于 $v$ 与 $s=u-qv$ 的公
+因子集合）。于是把问题 $(u,v)$ 换成更小的 $(v,s)$ 继续，直到余数为 $0$，此时另一个
+数就是答案。
+
+\begin{qexample}{欧几里得算法手算}
+用欧几里得算法求 $\gcd(48,18)$，再求 $\gcd(9,21)$（第 8.3.4 节的实例要用）。
+\sikao{只写“带余除法一行式”即可，每步余数替换除数。}
+\jiexi
+\[
+48=2\times18+12,\qquad 18=1\times12+6,\qquad 12=2\times6+0,
+\]
+余数为 $0$ 时除数 $6$ 就是答案：$\gcd(48,18)=6$。同理
+\[
+21=2\times9+3,\qquad 9=3\times3+0,
+\]
+故 $\gcd(9,21)=3$。
+\pingzhu{算法的步数不超过 $2\log_2(\min(u,v))$：每做两步，问题规模至少减半（证明
+见习题）。对 $n$ 位数只需 $\bigO{n}$ 次带余除法、$\bigO{n^{2}}$ 次位运算——对比分解
+问题的次指数复杂度，求 gcd 几乎“免费”。把参数记下来还可以反向代入求出
+$\gcd(u,v)=su+tv$ 的系数（扩展欧几里得算法），RSA 求 $d$ 用的就是它。}
+\end{qexample}
+
+\subsection{两个完整实例}
+
+\begin{qexample}{$N=21$，$a=2$：从周期到因子}
+按 \cref{thm:ch8-period-factor} 的流程，用 $a=2$ 分解 $21$。
+\sikao{四步：验证互素 $\to$ 列周期 $\to$ 检查两个假设 $\to$ 求 gcd。}
+\jiexi 第一步，$\gcd(2,21)=1$。第二步，列序列：
+\[
+2^{1}=2,\ 2^{2}=4,\ 2^{3}=8,\ 2^{4}=16,\ 2^{5}=32\equiv11,\ 2^{6}=22\equiv1
+\pmod{21},
+\]
+故 $r=6$。第三步，检查假设：$r=6$ 为偶数，$a^{r/2}=2^{3}=8\not\equiv-1\pmod{21}$
+（$21-1=20\neq8$）。第四步：
+\[
+\gcd(8-1,21)=\gcd(7,21)=7,\qquad
+\gcd(8+1,21)=\gcd(9,21)=3,
+\]
+（第二个 gcd 已在上例用欧几里得算法算过）。检验：$21=3\times7$，两个因子都找到了。
+\pingzhu{注意 $2^{3}=8$ 与 $-1\equiv20$ 只差一个符号的“临界感”：若 $a^{r/2}$ 恰好
+是 $-1$，gcd 只会给出平凡因子 $1$ 与 $N$，必须换 $a$。坏 $a$ 的存在正是
+\cref{prop:ch8-gooda} 要量化的现象。}
+\end{qexample}
+
+\begin{qexample}{$N=15$，$a=7$：经典部分}
+用 $a=7$ 分解 $15$（量子部分将在 8.5 节的大例题中完成，这里先走完数论环节）。
+\sikao{直接复用例题 8.2 的周期表：$r=4$；只需检查 $7^{2}\not\equiv-1$ 并求 gcd。}
+\jiexi $\gcd(7,15)=1$。由周期表，$r=\operatorname{ord}_{15}(7)=4$ 为偶数；
+$a^{r/2}=7^{2}=49\equiv4\not\equiv-1\pmod{15}$。于是
+\[
+\gcd(4-1,15)=\gcd(3,15)=3,\qquad
+\gcd(4+1,15)=\gcd(5,15)=5,
+\]
+得到 $15=3\times5$。
+\pingzhu{这个例子小得“一眼看穿”，却浓缩了全部经典环节。8.5 节的大例题会展示同一
+个 $a=7$ 在量子计算机上如何\textbf{找到}周期 $r=4$——那才是 Shor 算法的独门绝技。}
+\end{qexample}
+
+\section{量子周期寻找}
+
+经典地找 $r$ 与分解 $N$ 一样难（\cref{tab:ch8-classic}），这正是量子计算登场的时刻。
+本节分三步：\emph{构造}一个以 $r$ 为“心跳”的幺正 $U_a$；\emph{求出}它的本征态与
+特征值（含 $s/r$）；最后用第 7 章的 QPE \emph{读出}相位 $s/r$。
+
+\subsection{幺正\texorpdfstring{$U_a$}{Ua} 与它的本征态}
+
+\begin{definition}[模乘幺正]\label{def:ch8-ua}
+设 $\gcd(a,N)=1$。在 $n=\lceil\log_2 N\rceil$ 个量子比特（可表示 $0,\dots,N-1$）上
+定义
+\[
+U_a\ket{x}=\ket{ax\bmod N},\qquad x\in\{0,1,\dots,N-1\} .
+\]
+\end{definition}
+
+因为 $\gcd(a,N)=1$，映射 $x\mapsto ax\bmod N$ 是集合 $\{0,\dots,N-1\}$ 上的
+\textbf{置换}（“乘 $a$”与“乘 $a$ 的模逆”互逆），所以 $U_a$ 是酉矩阵（置换矩阵）。
+注意 $\ket0$ 在 $U_a$ 下不动（$a\cdot0=0$），它不属于下面构造的本征态族，也不参与
+我们的计算。
+
+我们真正关心的是序列 $1,a,a^{2},\dots,a^{r-1}\pmod N$ 张成的 $r$ 维子空间；$U_a$ 在
+其上把 $\ket{a^{j}}\mapsto\ket{a^{j+1}}$（$j+1$ 按模 $r$ 计，因为 $a^{r}=1$），是一
+个“循环移位”——第 7 章学 QPE 时我们就期待这样的算子有漂亮的相位本征态。确实：
+
+\begin{theorem}[$U_a$ 的本征分解]\label{thm:ch8-us}
+对每个 $s=0,1,\dots,r-1$，定义
+\begin{equation}
+\ket{u_s}=\frac{1}{\sqrt r}\sum_{j=0}^{r-1}\e^{-2\pi\im sj/r}\ket{a^{j}\bmod N},
+\label{eq:ch8-us}
+\end{equation}
+则
+\begin{equation}
+U_a\ket{u_s}=\e^{2\pi\im s/r}\ket{u_s},
+\label{eq:ch8-us-eig}
+\end{equation}
+即 $\ket{u_s}$ 是 $U_a$ 的本征态，本征值为 $\e^{2\pi\im s/r}$。诸 $\ket{u_s}$ 两两
+正交且范数为 $1$。
+\end{theorem}
+
+\begin{proof}
+先验证本征方程。把 $U_a$ 逐项作用到 \cref{eq:ch8-us} 上：
+\[
+U_a\ket{u_s}=\frac{1}{\sqrt r}\sum_{j=0}^{r-1}\e^{-2\pi\im sj/r}\,U_a\ket{a^{j}\bmod N}
+=\frac{1}{\sqrt r}\sum_{j=0}^{r-1}\e^{-2\pi\im sj/r}\ket{a^{j+1}\bmod N}.
+\]
+这里 $j=r-1$ 时 $a^{r}\equiv1$，即 $\ket{a^{r}}=\ket1=\ket{a^{0}}$，求和确实在
+$\{a^{0},\dots,a^{r-1}\}$ 上循环。换元 $\ell=j+1$（$j=\ell-1$，$\ell=0,\dots,r-1$）：
+\[
+U_a\ket{u_s}=\frac{1}{\sqrt r}\sum_{\ell=0}^{r-1}\e^{-2\pi\im s(\ell-1)/r}\ket{a^{\ell}}
+=\e^{2\pi\im s/r}\cdot\frac{1}{\sqrt r}\sum_{\ell=0}^{r-1}\e^{-2\pi\im s\ell/r}\ket{a^{\ell}}
+=\e^{2\pi\im s/r}\ket{u_s},
+\]
+本征方程得证。正交性：对 $s\neq s'$，
+\[
+\braket{u_{s'}}{u_s}
+=\frac{1}{r}\sum_{j=0}^{r-1}\e^{2\pi\im(s'-s)j/r}=0 ,
+\]
+这正是第 7 章单位根几何和（\cref{lem:ch7-geosum}，$N$ 换成 $r$）的结论。
+\end{proof}
+
+\begin{corollary}[关键恒等式：$\ket1$ 是全部本征态的均匀叠加]\label{cor:ch8-one}
+\begin{equation}
+\frac{1}{\sqrt r}\sum_{s=0}^{r-1}\ket{u_s}=\ket1 .
+\label{eq:ch8-one-super}
+\end{equation}
+\end{corollary}
+
+\begin{proof}
+代入 \cref{eq:ch8-us} 并交换求和：
+\begin{align*}
+\frac{1}{\sqrt r}\sum_{s=0}^{r-1}\ket{u_s}
+&=\frac{1}{r}\sum_{s=0}^{r-1}\sum_{j=0}^{r-1}\e^{-2\pi\im sj/r}\ket{a^{j}}
+=\sum_{j=0}^{r-1}\Bigl(\frac{1}{r}\sum_{s=0}^{r-1}\e^{-2\pi\im sj/r}\Bigr)\ket{a^{j}}\\
+&=\sum_{j=0}^{r-1}[\,r\mid j\,]\ket{a^{j}}
+=\ket{a^{0}}=\ket1,
+\end{align*}
+其中 $\frac1r\sum_s\e^{-2\pi\im sj/r}$ 按几何和等于 $1$（当 $r\mid j$）或 $0$，而
+$0\le j<r$ 中只有 $j=0$ 满足 $r\mid j$。
+\end{proof}
+
+\begin{qnotice}{QPE 需要本征态，而 $\ket1$ 免费赠送全部本征态}
+第 7 章的 QPE 要求输入 $U$ 的某个本征态，可 $U_a$ 的本征态 $\ket{u_s}$ 依赖未知的
+$r$，无法制备。\cref{cor:ch8-one} 解开了死结：\textbf{平凡好制备的 $\ket1$ 恰好是
+全部本征态的均匀叠加}。把 $\ket1$ 送进 QPE，相位反冲会让每个 $\ket{u_s}$ 分量各自
+带上相位 $s/r$，测量便以均等概率“随机挑一个 $s$”输出 $s/r$ 的估计。我们不需要
+知道 $s$ 是谁——只需要 $\hat\varphi$ 这个\textbf{有理数}。
+\end{qnotice}
+
+\subsection{模指数电路}
+
+QPE 需要的受控门是 $U_a^{2^{j}}$（$j=0,\dots,t-1$）。先观察一个化简：对任意 $x$，
+\[
+U_a^{2^{j}}\ket{x}=\ket{a^{2^{j}}x\bmod N}=U_{a^{2^{j}}\bmod N}\ket{x},
+\]
+即 $U_a^{2^{j}}$ 就是“模乘 $a^{2^{j}}\bmod N$”——而 $a^{2^{j}}\bmod N$ 可以在
+\textbf{经典}计算机上对 $a$ 反复平方 $j$ 次预计算出来（每次平方后对 $N$ 取余），共
+$t$ 次平方、$\bigO{tn^{2}}=\bigO{n^{3}}$ 次位运算。
+
+于是整个受控部分就是 $t$ 个\textbf{受控模乘}块的级联，如 \cref{fig:ch8-modexp}：
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{x}} & \ctrl{1} & \ctrl{1} & \ctrl{1} & \qw \\
+\lstick{\ket{1}} & \gate{U_a} & \gate{U_{a^{2}}} & \gate{U_{a^{4}}} & \qw
+\end{quantikz}
+\caption{平方—相乘实现模指数：第一寄存器是 $n$ 个量子比特的 $\ket{x}$（权重 $2^{k}$
+的控制位控制模乘 $U_{a^{2^{k}}}$），第二寄存器（$n+1$ 个量子比特，初态 $\ket1$）
+依次被乘以 $a^{2^{k}}\bmod N$（$k=0,1,\dots,n-1$，图中省略号处继续）。效果为
+$\ket{x}\ket1\to\ket{x}\ket{a^{x}\bmod N}$。$a^{2^{k}}\bmod N$ 由经典重复平方
+预计算；每块模乘可用可逆加法器（第 5 章）以 $\bigO{n^{2}}$ 个门实现，共
+$\bigO{n^{3}}$ 个门。}
+\label{fig:ch8-modexp}
+\end{figure}
+
+为什么能这样算？因为若 $x=\sum_k x_k2^{k}$，则
+$a^{x}=\prod_k a^{x_k2^{k}}$：$x_k=1$ 的位上乘一次 $a^{2^{k}}$，$x_k=0$ 的位上不乘。
+这就是 8.2 节“平方—相乘”法的量子版，第二寄存器从 $\ket1$ 出发逐块累积，最终得到
+$\ket{a^{x}\bmod N}$。
+
+\subsection{QPE 读出相位\texorpdfstring{$s/r$}{s/r}}
+
+把第 7 章的 QPE 电路原样搬来，$U$ 换成 $U_a$、本征态换成 $\ket1$，如
+\cref{fig:ch8-shorcircuit}。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{0}^{\otimes t}$} & \gate{H^{\otimes t}} & \ctrl{1} & \ctrl{1} & \ctrl{1} & \gate{\qQFT^{\dagger}} & \meter{} \\
+\lstick{\ket{1}} & \qw & \gate{U_a^{2^{t-1}}} & \gate{U_a^{2^{t-2}}} & \gate{U_a} & \qw & \qw
+\end{quantikz}
+\caption{Shor 算法的量子核心：对 $U_a$ 做 $t$ 比特相位估计（共 $t$ 个受控
+$U_a^{2^{j}}$ 块，自上而下权重 $2^{t-1},2^{t-2},\dots,2^{0}$），输入态用 $\ket1$ 代替
+本征态。测量第一寄存器得 $m$，满足 $m/2^{t}\approx s/r$。}
+\label{fig:ch8-shorcircuit}
+\end{figure}
+
+逐步推演。初始态 $\ket0^{\ot t}\ket1$。第一步 $\Hh^{\ot t}$，并用
+\cref{eq:ch8-one-super} 把 $\ket1$ 展开：
+\[
+\ket0^{\ot t}\ket1
+\xrightarrow{\ \Hh^{\ot t}\ }
+\frac{1}{2^{t/2}}\sum_{k=0}^{2^{t}-1}\ket{k}\cdot\frac{1}{\sqrt r}\sum_{s=0}^{r-1}\ket{u_s}.
+\]
+第二步，受控 $U_a^{2^{j}}$：第 $j+1$ 根线的比特 $k_j$ 控制 $U_a^{2^{j}}$，作用在
+$\ket{u_s}$ 上乘本征值 $\bigl(\e^{2\pi\im s/r}\bigr)^{2^{j}}$；全部因子乘起来：
+\[
+\prod_{j=0}^{t-1}\bigl(\e^{2\pi\im s/r}\bigr)^{2^{j}k_j}
+=\e^{2\pi\im (s/r)\sum_j k_j2^{j}}
+=\e^{2\pi\im sk/r},
+\]
+故状态变为
+\begin{equation}
+\frac{1}{\sqrt r}\sum_{s=0}^{r-1}
+\Bigl[\frac{1}{2^{t/2}}\sum_{k=0}^{2^{t}-1}\e^{2\pi\im (s/r)k}\ket{k}\Bigr]\ket{u_s}
+=\frac{1}{\sqrt r}\sum_{s=0}^{r-1}\ket{2^{t}s/r}\ket{u_s},
+\label{eq:ch8-qpe-super}
+\end{equation}
+其中 $\ket{\beta}$ 是第 7 章定义的记号（\cref{eq:ch7-betadef}）。第三步逆 QFT 与
+测量：若 $2^{t}s/r$ 恰为整数，\cref{eq:ch8-qpe-super} 变成
+$\frac{1}{\sqrt r}\sum_s\ket{2^{t}s/r}\ket{u_s}$，测量第一寄存器以概率 $1/r$ 均匀
+输出
+\[
+m=\frac{2^{t}s}{r},\qquad\text{即}\qquad \frac{m}{2^{t}}=\frac{s}{r},
+\]
+每个 $s$ 等可能。一般情形 $2^{t}s/r$ 不是整数，则由第 7 章
+\cref{eq:ch7-qpeprob,thm:ch7-qpelb}：测量结果集中在 $\frac{s}{r}$ 附近，其中
+$\abs{\frac{m}{2^t}-\frac{s}{r}}\le2^{-(t+1)}$ 的最好结果出现概率 $\ge4/\pi^2$。
+
+接下来选 $t$ 使这个近似误差小到“能用连分数精确恢复 $s/r$”。设 $n=\lceil\log_2N
+\rceil$，取
+\[
+t=2n+1 .
+\]
+理由：$r\le\varphi(N)<N\le2^{n}$，故 $r^{2}<2^{2n}$，而最好结果 $m$ 的误差
+$\abs{m/2^{t}-s/r}\le1/2^{t+1}=1/2^{2n+2}<1/(2r^{2})$。而连分数理论有下面这把
+“精确恢复”的钥匙：
+
+\begin{lemma}[足够好的逼近必是渐近分数]\label{lem:ch8-convergent}
+设 $x$ 为实数，$s/r$ 为既约分数。若
+\[
+\Bigl\vert x-\frac{s}{r}\Bigr\vert<\frac{1}{2r^{2}},
+\]
+则 $s/r$ 必是 $x$ 的连分数展开的某个\textbf{渐近分数}（convergent）。
+\end{lemma}
+
+\begin{proof}
+记 $x$ 的渐近分数为 $p_0/q_0,p_1/q_1,\dots$。取分母不超过 $r$ 的最后一个渐近分数
+$p_k/q_k$（$q_k\le r<q_{k+1}$）。连分数理论的基本定理（最佳逼近定理，Hardy--Wright
+定理 182--183，此处引而不证）说：$p_k/q_k$ 是所有分母不超过 $r$ 的分数中离 $x$
+最近的，且严格优于任何与之不同的分数。于是
+\[
+\Bigl\vert x-\frac{p_k}{q_k}\Bigr\vert
+\le\Bigl\vert x-\frac{s}{r}\Bigr\vert<\frac{1}{2r^{2}} .
+\]
+反设 $s/r\neq p_k/q_k$，则两个不同的既约分数之差
+\[
+\Bigl\vert\frac{s}{r}-\frac{p_k}{q_k}\Bigr\vert
+=\frac{\abs{sq_k-p_k r}}{r q_k}\ge\frac{1}{r q_k}\ge\frac{1}{r^{2}},
+\]
+但另一方面由三角不等式：
+\[
+\Bigl\vert\frac{s}{r}-\frac{p_k}{q_k}\Bigr\vert
+\le\Bigl\vert\frac{s}{r}-x\Bigr\vert+\Bigl\vert x-\frac{p_k}{q_k}\Bigr\vert
+<\frac{1}{2r^{2}}+\frac{1}{2r^{2}}=\frac{1}{r^{2}},
+\]
+矛盾。故 $s/r=p_k/q_k$。
+\end{proof}
+
+结论：\emph{取 $t=2n+1$，测量 $m$ 后，只要 $m$ 是“最好结果”，真分数 $s/r$ 就一定
+出现在 $m/2^{t}$ 的连分数渐近分数表中}；再扫描该表、用“$a^{q}\equiv1\pmod N$”的
+检验挑出真正的 $r$ 即可。剩下唯一的问题：怎样高效地算连分数？
+
+\subsection{连分数：从\texorpdfstring{$\hat\varphi$}{phi-hat} 恢复\texorpdfstring{$r$}{r}}
+
+任意有理数 $\frac{p}{q}$ 可唯一写成（“有限连分数”）
+\[
+\frac{p}{q}=a_0+\cfrac{1}{a_1+\cfrac{1}{a_2+\cfrac{1}{\ddots+\cfrac{1}{a_m}}}}
+=[a_0;a_1,\dots,a_m],
+\]
+其中 $a_0\in\ZZ$，$a_1,\dots,a_m$ 为正整数。计算 $[a_0;\dots]$ 的方法就是欧几里得
+算法：对 $(p,q)$ 反复带余除法，商序列即 $a_0,a_1,\dots$。截断到第 $j$ 项得到的分数
+\[
+\frac{p_j}{q_j}=[a_0;a_1,\dots,a_j]
+\]
+称为第 $j$ 个\textbf{渐近分数}，可用递推快速算出：
+\begin{equation}
+p_{-2}=0,\ p_{-1}=1;\quad q_{-2}=1,\ q_{-1}=0;\qquad
+p_j=a_jp_{j-1}+p_{j-2},\quad q_j=a_jq_{j-1}+q_{j-2}.
+\label{eq:ch8-cf-recur}
+\end{equation}
+
+\begin{qexample}{连分数：从测量值 $\hat\varphi=222/256$ 恢复 $s/r=13/15$}
+设 QPE 测得 $m=222$、$t=8$，即 $\hat\varphi=222/256=111/128$。假定真实相位是
+$s/r=13/15$（这是“纯算术演示”：例如模 $31$ 时 $7$ 的阶恰为 $15$，因为
+$7^{3}\equiv2$、$7^{5}\equiv5$ 均非 $1$ 而 $7^{15}\equiv1$）。求 $111/128$ 的连分数
+与全部渐近分数，指出 $13/15$ 出现在哪里。
+\sikao{先做欧几里得除法串得到商序列，再用 \cref{eq:ch8-cf-recur} 递推渐近分数。}
+\jiexi 除法串（商依次为 $a_0,a_1,\dots$）：
+\[
+111=0\cdot128+111,\quad 128=1\cdot111+17,\quad 111=6\cdot17+9,
+\]
+\[
+17=1\cdot9+8,\quad 9=1\cdot8+1,\quad 8=8\cdot1+0,
+\]
+故 $111/128=[0;1,6,1,1,8]$。按 \cref{eq:ch8-cf-recur} 递推：
+\begin{center}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+$j$ & $-2$ & $-1$ & $0$ & $1$ & $2$ & $3$ & $4$ & $5$ \\
+\midrule
+$a_j$ & — & — & $0$ & $1$ & $6$ & $1$ & $1$ & $8$ \\
+$p_j$ & $0$ & $1$ & $0$ & $1$ & $6$ & $7$ & $13$ & $111$ \\
+$q_j$ & $1$ & $0$ & $1$ & $1$ & $7$ & $8$ & $15$ & $128$ \\
+\midrule
+$p_j/q_j$ & — & — & $0$ & $1$ & $6/7$ & $7/8$ & $\bm{13/15}$ & $111/128$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+渐近分数表依次为 $0,1,6/7,7/8,13/15,111/128$：$s/r=13/15$ 赫然在列（$j=4$）。
+验证引理条件：$\abs{111/128-13/15}=\abs{1665-1664}/1920=1/1920<1/450=1/(2\cdot
+15^{2})$，满足 \cref{lem:ch8-convergent}。
+\pingzhu{测量值本身 $111/128$ 并不是 $13/15$，误差约 $0.00052$；但连分数把“近似”
+翻译成“精确”：渐近分数表里\textbf{必然}藏着真分数 $s/r$。对 $N=15$、$a=7$ 的情形
+$r=4$ 更简单：$\hat\varphi\in\{0,\frac14,\frac12,\frac34\}$，连分数展开分别是
+$[0]$、$[0;4]$、$[0;2]$、$[0;1,3]$，一眼读出 $r$。}
+\end{qexample}
+
+于是“恢复 $r$”的完整程序是：
+\begin{enumerate}
+  \item 计算 $\hat\varphi=m/2^{t}$ 的连分数与全部渐近分数 $p_j/q_j$；
+  \item 对每个满足 $q_j<N$ 的渐近分数，检验 $a^{q_j}\equiv1\pmod N$；
+  \item 第一个通过检验的 $q_j$ 就是周期 $r$；若全部不通过，重新运行量子电路再测。
+\end{enumerate}
+（分母上限 $q_j<N$ 由 $r<N$ 给出；检验用经典快速模指数，开销 $\bigO{n^{3}}$。）
+
+\subsection{坏情况：为什么概率可控}
+
+回顾可能的失败模式，逐一量化。
+
+\begin{itemize}
+  \item \textbf{测到 $s=0$}：概率 $1/r$。此时 $\hat\varphi=0$，连分数退化为 $[0]$，
+  无信息，重测即可。
+  \item \textbf{$\gcd(s,r)=d>1$}：连分数给出的是既约分数 $s'/r'$，其中
+  $r'=r/d<r$。检验环节会发现 $a^{r'}=a^{r/d}\not\equiv1\pmod N$——因为 $r$ 是阶，
+  使 $a^{q}\equiv1$ 的 $q$ 必是 $r$ 的倍数，而 $r'$ 不是。检验失败，重测即可
+  （\emph{换 $a$ 不必换}，$a$ 是好的）。
+  \item \textbf{测到 $\gcd(s,r)=1$ 的 $s$}：连分数给出 $s/r$ 本身，$r$ 直接到手。
+\end{itemize}
+
+一次测量成功的概率就是 $s$ 与 $r$ 互素的概率，等于 $\varphi(r)/r$（$1,\dots,r$ 中与
+$r$ 互素者恰有 $\varphi(r)$ 个，且测量对 $s$ 近乎均匀）。数论中有一个经典下界
+（Hardy--Wright 定理 328）：
+\[
+\frac{\varphi(r)}{r}\ge\frac{1}{\e^{\gamma}\ln\ln r+3/\ln\ln r}
+=\Omega\Bigl(\frac{1}{\log\log r}\Bigr),
+\]
+其中 $\gamma\approx0.577$ 是欧拉常数。直觉：$\varphi(r)/r=\prod_{p\mid r}(1-1/p)$，
+只有当 $r$ 被许多\textbf{小}素数整除时才会变小，而那种 $r$ 本身已经是小素数的乘积
+（不超过 $N$），其素因子数目被 $\log r$ 限制——最坏情形下 $\varphi(r)/r$ 也只有
+$1/\log\log r$ 量级。
+
+于是：\emph{每轮成功概率 $\ge c/\log\log N$（常数 $c>0$），失败只需重跑 QPE；重复
+$\bigO{\log\log N}$ 轮后，成功率任意接近 $1$}。对 $n$ 位数 $N$，$\log\log N$ 随
+$n$ 增长极慢（$n=2048$ 时 $\ln\ln N\approx7.3$）——重试的代价几乎可以忽略。
+
+\begin{qnotice}{“概率可控”不等于“不需要验证”}
+Shor 算法的每一步都设计了廉价的经典验证：gcd 非平凡吗？$r$ 偶吗？
+$a^{r/2}\equiv-1$ 吗？$a^{q_j}\equiv1$ 吗？验证开销全是多项式级。量子部分只需要
+“经常对”，经典验证负责把关——这种“量子采样 + 经典验证”的组合是现代量子算法的
+标准范式。
+\end{qnotice}
+
+\section{完整算法流程与复杂度}
+
+\subsection{步骤总览}
+
+把前四节拼起来，Shor 算法的完整流程如 \cref{tab:ch8-steps} 与
+\cref{fig:ch8-flow} 所示。
+
+\begin{table}[htbp]
+\centering
+\caption{Shor 算法完整流程（$n=\lceil\log_2 N\rceil$，$t=2n+1$）}
+\label{tab:ch8-steps}
+\begin{tabular}{@{}lp{6.8cm}ll@{}}
+\toprule
+阶段 & 操作 & 类型 & 开销 \\
+\midrule
+1 预处理 & 排除偶数（因子 $2$）与素数幂；随机取 $a$；若 $d=\gcd(a,N)>1$ 直接输出 $d$ & 经典 & $\bigO{n^{3}}$ \\
+2 周期寻找 & QPE 于 $U_a$（第二寄存器输入 $\ket1$），测量得 $m$，$\hat\varphi=m/2^{t}\approx s/r$ & 量子 & $\bigO{n^{3}}$ 个门 \\
+3 连分数 & 由 $\hat\varphi$ 的渐近分数表恢复 $r$，验证 $a^{r}\equiv1$；失败回阶段 2 重测 & 经典 & $\bigO{n^{3}}$ \\
+4 检查与重试 & $r$ 奇或 $a^{r/2}\equiv-1$：重选 $a$ 回阶段 1（概率 $\le\frac12$）；$s$ 与 $r$ 不互素：重测 & 经典 & 期望 $\bigO{\log\log n}$ 轮 \\
+5 输出因子 & $\gcd(a^{r/2}-1,N)$ 与 $\gcd(a^{r/2}+1,N)$ & 经典 & $\bigO{n^{3}}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=qblue, fill=qbg, rounded corners, align=center,
+    text width=4.6cm, minimum height=0.85cm, inner sep=3pt},
+  dia/.style={draw=qdeep, fill=qbg2, align=center, text width=3.2cm,
+    minimum height=0.95cm, inner sep=3pt},
+  arr/.style={-{Stealth[length=2mm]}, thick, qdeep},
+  lbl/.style={font=\footnotesize, text=qgray, fill=white, inner sep=1pt}]
+  \node[box] (start) {输入奇数合数 $N$（$n=\lceil\log_2N\rceil$ 位）};
+  \node[dia, below=0.85cm of start] (d1) {$N$ 是素数幂？};
+  \node[box, right=4.6cm of d1] (out1) {经典算法直接分解};
+  \node[box, below=1.05cm of d1] (pick) {随机取 $a\in\{2,\dots,N-1\}$};
+  \node[dia, below=0.85cm of pick] (d2) {$d=\gcd(a,N)>1$？};
+  \node[box, right=4.6cm of d2] (out2) {输出因子 $d$};
+  \node[box, below=1.05cm of d2] (quantum) {量子周期寻找（QPE）\\测 $\hat\varphi\approx s/r$};
+  \node[box, below=0.85cm of quantum] (cf) {连分数恢复 $r$\\验证 $a^{r}\equiv1\pmod N$};
+  \node[dia, below=0.85cm of cf] (d3) {$r$ 偶 且 $a^{r/2}\not\equiv-1$？};
+  \node[box, below=1.05cm of d3] (out3) {输出 $\gcd(a^{r/2}\pm1,N)$};
+  \draw[arr] (start)--(d1);
+  \draw[arr] (d1)--node[lbl,above]{是}(out1);
+  \draw[arr] (d1)--node[lbl,right]{否}(pick);
+  \draw[arr] (pick)--(d2);
+  \draw[arr] (d2)--node[lbl,above]{是}(out2);
+  \draw[arr] (d2)--node[lbl,right]{否}(quantum);
+  \draw[arr] (quantum)--(cf);
+  \draw[arr,dashed] (cf.east)--++(1.5,0)|-node[lbl,right,pos=0.4]{恢复失败：重测}(quantum.east);
+  \draw[arr] (cf)--(d3);
+  \draw[arr] (d3)--node[lbl,right]{是}(out3);
+  \draw[arr] (d3.west)--++(-2.4,0)|-node[lbl,left,pos=0.3]{否：重选 $a$}(pick.west);
+\end{tikzpicture}}% 结束 \resizebox
+\caption{Shor 算法流程图：经典预处理（左列上半）与量子周期寻找（中段）交替进行；
+两条回边分别是“重选 $a$”（周期不适用）与“重测”（$s$ 与 $r$ 不互素或恢复失败），
+两者概率都可控，故期望轮数很小。}
+\label{fig:ch8-flow}
+\end{figure}
+
+\subsection{重点例题：\texorpdfstring{$N=15$、$a=7$}{N=15、a=7} 的全流程数值推演}
+
+\begin{qexample}{大例题：$N=15$、$a=7$ 从选数到因子的全程}
+按 \cref{tab:ch8-steps} 的五阶段完整推演 Shor 算法分解 $15$：写出 $U_7$ 的全部本征态、
+用 $t=4$ 模拟 QPE 的所有可能测量结果、逐一处理连分数与验证环节，最后输出因子。
+\sikao{经典环节已在例题 8.4 备好（$r=4$，$7^{2}=4$）。量子环节关键是：由
+\cref{eq:ch8-us} 显式写出四个 $\ket{u_s}$，再用 \cref{eq:ch8-one-super} 说明测量
+对 $s$ 均匀；$2^{4}s/4=4s$ 恰为整数，故 QPE 精确。}
+\jiexi
+\textbf{阶段 1（预处理）}：$15$ 为奇数，且不是素数幂（$15\neq p^{k}$）。随机取
+$a=7$：$\gcd(7,15)=1$，不“中奖”，进入量子阶段。
+
+\textbf{阶段 2（量子周期寻找）}：$U_7\ket{x}=\ket{7x\bmod15}$。我们“假装”不知道
+$r$，但周期表（例题 8.2）给出 $r=4$，本征态空间由 $\ket1,\ket7,\ket4,\ket{13}$
+张成。按 \cref{eq:ch8-us} 写出四个本征态（$\e^{-2\pi\im/4}=-\im$）：
+\[
+\begin{aligned}
+\ket{u_0}&=\tfrac12\bigl(\ket1+\ket7+\ket4+\ket{13}\bigr),&
+\lambda_0&=1;\\
+\ket{u_1}&=\tfrac12\bigl(\ket1-\im\ket7-\ket4+\im\ket{13}\bigr),&
+\lambda_1&=\im;\\
+\ket{u_2}&=\tfrac12\bigl(\ket1-\ket7+\ket4-\ket{13}\bigr),&
+\lambda_2&=-1;\\
+\ket{u_3}&=\tfrac12\bigl(\ket1+\im\ket7-\ket4-\im\ket{13}\bigr),&
+\lambda_3&=-\im .
+\end{aligned}
+\]
+（抽查 $s=1$：$U_7\ket{u_1}=\tfrac12\bigl(\ket7-\im\ket4-\ket{13}+\im\ket1\bigr)
+=\im\cdot\tfrac12\bigl(\ket1-\im\ket7-\ket4+\im\ket{13}\bigr)=\im\ket{u_1}$，其余同理。）
+而 $\ket1=\tfrac12\bigl(\ket{u_0}+\ket{u_1}+\ket{u_2}+\ket{u_3}\bigr)$（
+\cref{eq:ch8-one-super}）：系数全为 $\tfrac12$，模方各 $\tfrac14$，故 QPE 将以
+$\tfrac14$ 概率“随机选中”每个 $s$。
+
+取 $t=4$：相位 $s/4\in\{0,\tfrac14,\tfrac12,\tfrac34\}$ 全是 $2^{4}$ 分点
+（$2^{4}\cdot\frac{s}{4}=4s\in\{0,4,8,12\}$），QPE 精确。四种测量结果的后续处理如下：
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+测量 $m$ & $0$ & $4$ & $8$ & $12$ \\
+$\hat\varphi=m/16$ & $0$ & $1/4$ & $1/2$ & $3/4$ \\
+连分数 & $[0]$ & $[0;4]$ & $[0;2]$ & $[0;1,3]$ \\
+候选 $r'$ & 无 & $4$ & $2$ & $4$ \\
+验证 $7^{r'}\equiv1$？ & — & $7^{4}\equiv1$ 通过 & $7^{2}\equiv4$ 不通过 & $7^{4}\equiv1$ 通过 \\
+结论 & 重测 & $r=4$ & 重测 & $r=4$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{阶段 3（连分数）}：$m=4$ 或 $12$ 时（各概率 $\tfrac14$），渐近分数
+$1/4$、$3/4$ 的分母 $4$ 通过验证，得 $r=4$。$m=0$（$s=0$）无信息；$m=8$ 对应
+$s=2$，$\gcd(2,4)=2>1$，连分数给出既约分数 $1/2$，候选 $r'=2$ 未通过
+$7^{2}\equiv1$ 的检验——正是 8.4.5 节分析的坏情况。单轮成功率 $\tfrac12$
+（恰为 $\varphi(4)/4=2/4$），两轮 $\tfrac34$，三轮 $\tfrac78$，很快成功。
+
+\textbf{阶段 4（检查）}：$r=4$ 为偶数，$a^{r/2}=7^{2}=49\equiv4\not\equiv-1
+\pmod{15}$，两个假设全部满足。
+
+\textbf{阶段 5（输出）}：$\gcd(4-1,15)=\gcd(3,15)=3$，
+$\gcd(4+1,15)=\gcd(5,15)=5$，输出 $15=3\times5$。
+\pingzhu{这就是 2001 年 IBM 核磁共振实验分解 $15$ 的算法骨架（7 个量子比特）。
+注意本例 $r=4$ 整除 $2^{t}$，QPE 全程精确，近似分析“没派上用场”；当 $r$ 含奇数
+因子时（如 $N=21$、$a=2$ 时 $r=6$），相位 $s/6$ 不再是 $2^{t}$ 分点，必须依靠
+$t=2n+1$ 的精度与连分数恢复（例题 8.5）——两例合起来覆盖了 QPE 的两种情形。}
+\end{qexample}
+
+\subsection{复杂度与里程碑}
+
+\textbf{复杂度}。设 $n=\lceil\log_2N\rceil$：
+\begin{itemize}
+  \item \textbf{量子部分}：模指数电路 $t=\bigO{n}$ 块受控模乘，每块 $\bigO{n^{2}}$
+  个门（可逆加法器实现），共 $\bigO{n^{3}}$；逆 QFT 只需 $\bigO{t^{2}}=\bigO{n^{2}}$
+  个门。总量子门数 $\bigO{n^{3}}$，量子比特数 $t+(n+1)=\bigO{n}$。
+  \item \textbf{经典部分}：gcd、快速模指数、连分数各 $\bigO{n^{3}}$ 位运算；
+  重试的期望轮数 $\bigO{\log\log n}$（坏 $a$ 概率 $\le\frac12$，$s$ 不互素概率
+  $1-\varphi(r)/r=\OO(1-\frac{1}{\log\log r})$）。
+\end{itemize}
+合计期望开销 $\bigO{n^{3}\log\log n}$，习惯上记作 $\tilde{\OO}(n^{3})$ 或简写
+$\bigO{n^{3}}$。对照 \cref{tab:ch8-classic}：$n=1024$ 时 $n^{3}\approx1.1\times10^{9}$，
+而数域筛的步数约为 $\e^{O(n^{1/3}(\ln n)^{2/3})}$——天文数字。差距不是常数，而是
+\textbf{增长方式}的不同。
+
+\textbf{里程碑实验}。分解看似“小”的数字，其实是对整套算法最严格的检验：
+\begin{itemize}
+  \item \textbf{2001}：IBM 团队用 7 量子比特核磁共振实现 Shor 算法，分解
+  $15=3\times5$（Vandersypen 等，Nature 2001）——第一个真正的 Shor 实验；
+  \item \textbf{2012}：光子芯片实现，分解 $21=3\times7$（Mart\'in-L\'opez 等，
+  Nature Photonics 2012）；
+  \item \textbf{2016}：离子阱实现可扩展架构上的 $15=3\times5$（Monz 等，Science
+  2016）；
+  \item \textbf{2019}：Zapata 等人用 5 个超导比特配合“量子比特循环”技巧，分解了
+  $1{,}099{,}551{,}473{,}989$（等于 $1{,}048{,}589\times1{,}048{,}601$）。
+\end{itemize}
+从 15 到 21 再到 $10^{12}$ 量级，每一步都在逼近“分解 RSA 级整数”的终极目标。当然，
+RSA-2048 需要数千个高质量逻辑比特与完整纠错，工程鸿沟依然巨大——但算法层面的威胁
+自 1994 年起就已实锤，这正是“后量子密码”竞赛兴起的直接原因。
+
+\begin{qsummary}
+\begin{itemize}
+  \item RSA 的安全性等价于分解 $n=pq$；经典最好算法（数域筛）是次指数时间，而
+  Shor 算法只需 $\bigO{n^{3}}$（$n=\lceil\log_2N\rceil$）。
+  \item 数论工具链：阶 $r=\operatorname{ord}_N(a)$（周期）、$r\mid\varphi(N)$、欧拉
+  定理与费马小定理、欧几里得算法求 gcd（$\bigO{n^{2}}$ 位运算）。
+  \item 核心引理：若 $r$ 偶且 $a^{r/2}\not\equiv-1$，则由
+  $N\mid(a^{r/2}-1)(a^{r/2}+1)$ 且 $N$ 不整除任一因子，得非平凡因子
+  $\gcd(a^{r/2}\pm1,N)$；坏 $a$ 概率 $\le\frac12$。
+  \item 量子周期寻找：$U_a\ket{x}=\ket{ax\bmod N}$ 的本征态
+  $\ket{u_s}=\frac1{\sqrt r}\sum_j\e^{-2\pi\im sj/r}\ket{a^{j}}$ 对应本征值
+  $\e^{2\pi\im s/r}$，且 $\ket1=\frac1{\sqrt r}\sum_s\ket{u_s}$——用平凡态 $\ket1$
+  喂 QPE，即可均匀随机地估计某个相位 $s/r$。
+  \item 模指数由 $t$ 块受控模乘（经典重复平方预计算 $a^{2^{k}}$）实现，共
+  $\bigO{n^{3}}$ 个门；取 $t=2n+1$ 使误差 $<1/(2r^{2})$，由连分数引理，$s/r$ 必是
+  $m/2^{t}$ 的渐近分数，检验 $a^{q_j}\equiv1$ 即恢复 $r$。
+  \item 失败模式全部可控：$s=0$、$\gcd(s,r)>1$、$r$ 奇、$a^{r/2}\equiv-1$ 都靠
+  “验证—重试”兜底，期望轮数 $\bigO{\log\log N}$；总期望复杂度
+  $\tilde{\OO}(n^{3})$。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\paragraph*{基础题}
+\item 完成 $7^{x}\bmod15$（$x=0,\dots,8$）的周期表并确认 $\operatorname{ord}_{15}(7)
+=4$；再求 $2^{x}\bmod15$ 的周期。（答案：$2$ 的周期为 $4$，序列
+$1,2,4,8,1,\dots$。）
+\item 用欧几里得算法求 $\gcd(1073,481)$，并写出每一步的商。（答案：$1073=2\cdot481
++111$，$481=4\cdot111+37$，$111=3\cdot37+0$，故 gcd 为 $37$。）
+\item 用扩展欧几里得算法求 $7$ 模 $15$ 的逆元（即求 $d$ 使 $7d\equiv1\pmod{15}$）。
+（答案：$7\times13=91\equiv1$，逆元为 $13$。）
+\item 复现 $N=21$、$a=2$ 的分解全过程（周期 $r=6$，$2^{3}=8\not\equiv-1$，输出
+$\gcd(7,21)=7$ 与 $\gcd(9,21)=3$）。
+\paragraph*{进阶题}
+\item 对 $N=15$、$a=7$、$r=4$：写出四个本征态 $\ket{u_0},\dots,\ket{u_3}$，并逐一
+验证 $U_7\ket{u_s}=\e^{2\pi\im s/4}\ket{u_s}$。
+\item 补全 \cref{eq:ch8-one-super} 的证明细节：为什么 $\frac1r\sum_{s}\e^{-2\pi\im
+sj/r}$ 只在 $r\mid j$ 时非零？这与第 7 章单位根几何和有何联系？
+\item 计算 $111/128$ 的连分数与全部渐近分数（重做例题 8.5 的递推表），并验证
+$\abs{111/128-13/15}<1/(2\cdot15^{2})$；另求 $3/4$ 的连分数展开。
+\paragraph*{挑战题}
+\item 设 $\gcd(s,r)=d>1$。证明连分数给出的既约分母 $r'=r/d$ 必不能通过验证
+$a^{r'}\equiv1\pmod N$（提示：先证“若 $a^{k}\equiv1$ 则 $r\mid k$”——对 $k$ 作带余
+除法并利用 $r$ 的最小性；再取 $k=r/d$）；并
+说明若测量对 $s$ 均匀，$d>1$ 的概率恰为 $1-\varphi(r)/r$，对 $r=4$ 列出各 $s$ 的
+结局。
+\item （思考题）设 $N=21$、$a=2$、$r=6$，取 $t=2n+1$（$n=5$，$t=11$）。相位
+$s/6$（$s=1,\dots,5$）都不是 $2^{11}$ 分点。验证 \cref{lem:ch8-convergent} 的误差
+条件 $\abs{m/2^{11}-s/6}\le1/2^{12}<1/(2\cdot6^{2})$，并说明连分数仍能精确恢复
+$s/6$、从而给出 $r=6$ 的原因。
+\end{enumerate}
+
+

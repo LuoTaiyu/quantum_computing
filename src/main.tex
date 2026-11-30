@@ -1,0 +1,174 @@
+% ======================================================================
+%  《量子计算：理论、方法与应用》主文件
+%  编译：latexmk -xelatex -interaction=nonstopmode main.tex
+% ======================================================================
+\documentclass[fontset=fandol,a4paper,11pt,openany,oneside]{ctexbook}
+\input{preamble}
+
+\begin{document}
+
+% ============================ 封面 ============================
+\frontmatter
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\color{qblue}\rule{0.6\textwidth}{1.2pt}}\\[1.2cm]
+  {\LARGE\bfseries\color{qdeep} 量子计算：理论、方法与应用}\\[0.6cm]
+  {\large 从高中基础到现代量子算法的循序渐进教材}\\[2.2cm]
+  {\color{qblue}\rule{0.6\textwidth}{1.2pt}}\\[1.2cm]
+  {\large 教材编写组}\\[0.3cm]
+  {\large \today}\\[2.5cm]
+  \begin{tikzpicture}[scale=1.6]
+    % 封面小图：布洛赫球示意
+    \draw[fill=qbg] (0,0) circle (1.5);
+    \draw[dashed] (0,0) circle (1.5);
+    \draw[dashed] (0,0) ellipse (1.5 and 0.55);
+    \draw[->,qblue,thick] (0,0) -- (0,1.5);
+    \draw[->,qblue,thick] (0,0) -- (1.35,-0.45);
+    \draw[->,qblue,thick] (0,0) -- (-1.35,-0.45);
+    \draw[->,qdeep,very thick] (0,0) -- (0.8,0.85);
+    \fill[qdeep] (0.8,0.85) circle (1.2pt);
+    \node[below] at (0,-1.65) {\small\color{qgray} $\ket{\psi}=\cos\frac{\theta}{2}\ket{0}+\e^{\im\varphi}\sin\frac{\theta}{2}\ket{1}$};
+  \end{tikzpicture}
+\end{titlepage}
+
+% ============================ 序言 ============================
+\chapter*{序言}
+\addcontentsline{toc}{chapter}{序言}
+\markboth{序言}{}
+
+量子计算是近四十年来物理学、数学与计算机科学交汇处生长出的一门新学科。它告诉我们：
+如果把“信息”编码在量子力学允许的微观自由度上，那么某些在经典计算机上需要指数长时间
+才能解决的问题，将可以在多项式时间内解决；与此同时，量子力学又对信息的读取施加了
+全新的限制，从而催生出绝对安全的通信方式。
+
+本书写给每一位高中毕业、希望系统学习量子计算的读者。我们假设读者只掌握高中数学与
+基础物理（包括复数的运算、向量、简单的概率知识），并以此为起点逐步搭建所需的一切工具。
+全书遵循一条主线：\emph{先回答“为什么”，再回答“是什么”，最后回答“怎么做”}。每个新概念
+出现之前，我们都先指出它要解决的具体困难；每个重要结论都给出完整的推导；每个推导
+之前都分析“思路从何而来”。大量例题配有【思路分析】与【解析】，章末附练习题。
+
+全书分为三个部分：
+
+\begin{itemize}
+  \item \textbf{第一部分（第 1--2 章）}：绪论与数学基础，建立从经典计算到量子计算的
+  整体图景，补齐线性代数与概率论工具。
+  \item \textbf{第二部分（第 3--9 章）}：量子力学的信息论语言、量子电路模型，以及
+  Deutsch--Jozsa、Grover、Shor 等核心量子算法。
+  \item \textbf{第三部分（第 10--14 章）}：密度矩阵、量子纠错、量子硬件、量子密码与
+  变分量子算法等现代主题，通向学科前沿。
+\end{itemize}
+
+书末附有数学附录与 Qiskit 仿真实验指南。建议读者动笔演算每一个例题，亲手复现每一段
+推导——量子计算的直觉正是在演算中生长出来的。
+
+\vspace{1cm}
+\hfill 编者\hspace{2em}
+
+% ============================ 如何使用本书 ============================
+\chapter*{如何使用本书}
+\addcontentsline{toc}{chapter}{如何使用本书}
+\markboth{如何使用本书}{}
+
+\begin{itemize}
+  \item \textbf{零基础路径}：按顺序精读第 1--9 章，这是全书的“主干”。第 2 章可先粗读，
+  遇到不熟悉的工具时再回头查阅。
+  \item \textbf{例题的使用}：每个例题先自己动手尝试，再看【思路分析】核对方向，最后
+  对照【解析】检查每一步；【评注】中通常含有容易忽略的细节或推广。
+  \item \textbf{思维方法框}：本书在关键节点插入“思维方法”框，集中展示可迁移的思考
+  策略（如“先把问题缩小到最小情形”“用几何图像理解代数对象”“把经典解法量子化”）。
+  建议读完后合上书，用自己的话复述该方法。
+  \item \textbf{练习题}：基础题检验概念掌握，进阶题训练推导，挑战题带有研究气息，
+  可跳读，但读完相应章节后至少应完成全部基础题。
+  \item \textbf{实验}：附录 B 给出 Qiskit 代码，可在免费云平台（如 IBM Quantum 网页
+  版）或本地安装运行，用实验巩固理论。
+  \item \textbf{记号}：全书记号统一，见下页“符号与记号约定”。
+\end{itemize}
+
+% ============================ 符号与记号约定 ============================
+\chapter*{符号与记号约定}
+\addcontentsline{toc}{chapter}{符号与记号约定}
+\markboth{符号与记号约定}{}
+
+\begin{longtable}{@{}p{4.2cm}p{10.6cm}@{}}
+\toprule
+\textbf{记号} & \textbf{含义} \\
+\midrule
+\endhead
+$\ket{\psi},\ \ket{\phi}$ & 量子态（右矢），复向量空间的向量 \\
+$\bra{\psi}$ & 左矢，$\ket{\psi}$ 的共轭转置（对偶向量） \\
+$\braket{\phi}{\psi}$ & 两个态的内积 \\
+$\ip{u}{v}$ & 一般（非 Dirac 记号下的）内积 \\
+$\op{a}{b}$ & 外积 $\ket{a}\bra{b}$（一个算符/矩阵） \\
+$\proj{\psi}$ & 投影算符 $\ket{\psi}\bra{\psi}$ \\
+$\norm{\psi}$ & 向量范数（长度） \\
+$\adj{A}$、$\conj{z}$、$\transp{A}$ & 共轭转置 $A^{\dagger}$、复共轭 $z^{*}$、转置 $A^{\mathsf{T}}$ \\
+$\ot$ & 张量积（直积） \\
+$\CC$、$\RR$、$\ZZ$、$\NN$ & 复数、实数、整数、自然数集合 \\
+$\FF_2$ & 二元有限域 $\{0,1\}$ \\
+$\Id$ & 单位矩阵（阶数由上下文决定） \\
+$\Tr(A)$、$\diag(\cdots)$、$\rank(A)$ & 迹、对角矩阵、秩 \\
+$\X,\Y,\Z$ & Pauli 矩阵/门 \\
+$\Hh$ & Hadamard 门 \\
+$\Rx{\theta},\Ry{\theta},\Rz{\theta}$ & 绕 $x,y,z$ 轴转 $\theta$ 的旋转门 \\
+$\CNOT$ & 受控非门 \\
+$\abs{z}$ & 复数 $z$ 的模长（或绝对值） \\
+$\avg{A}$ & 观测量 $A$ 在（上下文确定的）态上的期望值 \\
+$\Prb(E)$、$\Exp{X}$、$\Var{X}$ & 概率、期望、方差 \\
+$\bigO{f(n)}$ & 渐近复杂度记号 \\
+$\wN$ & $N$ 次单位根 $\e^{2\pi\im/N}$ \\
+$\ket{+},\ket{-}$ & $\frac{1}{\sqrt2}(\ket0\pm\ket1)$ \\
+$\ket{\Phi^{\pm}},\ket{\Psi^{\pm}}$ & 四个贝尔（最大纠缠）态 \\
+$\e$、$\im$ & 自然常数 $\mathrm{e}$、虚数单位 $\mathrm{i}$ \\
+$\qC$、$\qT$ & 电路图中受控点、目标点记号 \\
+\bottomrule
+\end{longtable}
+
+\tableofcontents
+
+% ============================ 正文 ============================
+\mainmatter
+\include{chapters/ch01}
+\include{chapters/ch02}
+\include{chapters/ch03}
+\include{chapters/ch04}
+\include{chapters/ch05}
+\include{chapters/ch06}
+\include{chapters/ch07}
+\include{chapters/ch08}
+\include{chapters/ch09}
+\include{chapters/ch10}
+\include{chapters/ch11}
+\include{chapters/ch12}
+\include{chapters/ch13}
+\include{chapters/ch14}
+
+% ============================ 附录 ============================
+\appendix
+\include{chapters/appA}
+\include{chapters/appB}
+
+% ============================ 参考文献 ============================
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{参考文献}
+\bibitem{nielsen} M.~A. Nielsen and I.~L. Chuang, \emph{Quantum Computation and Quantum
+  Information: 10th Anniversary Edition}, Cambridge University Press, 2010.
+\bibitem{rieffel} E. Rieffel and W. Polak, \emph{Quantum Computing: A Gentle Introduction},
+  MIT Press, 2011.
+\bibitem{kaye} P. Kaye, R. Laflamme and M. Mosca, \emph{An Introduction to Quantum
+  Computing}, Oxford University Press, 2007.
+\bibitem{mermin} N. D. Mermin, \emph{Quantum Computer Science: An Introduction},
+  Cambridge University Press, 2007.
+\bibitem{watrous} J. Watrous, \emph{The Theory of Quantum Information}, Cambridge
+  University Press, 2018.
+\bibitem{shor} P. W. Shor, ``Algorithms for quantum computation: discrete logarithms and
+  factoring,'' in \emph{Proc. 35th FOCS}, 1994, pp.~124--134.
+\bibitem{grover} L. K. Grover, ``A fast quantum mechanical algorithm for database
+  search,'' in \emph{Proc. 28th STOC}, 1996, pp.~212--219.
+\bibitem{bb84} C. H. Bennett and G. Brassard, ``Quantum cryptography: Public key
+  distribution and coin tossing,'' in \emph{Proc. IEEE ICCSSP}, 1984, pp.~175--179.
+\bibitem{qiskit} Qiskit contributors, \emph{Qiskit: An Open-source Framework for Quantum
+  Computing}, 2023, \url{https://qiskit.org}.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,776 @@
+% ======================================================================
+% 第 6 章 黑箱模型与首批量子算法
+% ======================================================================
+\chapter{黑箱模型与首批量子算法}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 写出黑箱 $U_f$ 的定义，解释“量子并行性”一次询问计算全部 $2^n$ 个函数值的原理；
+  \item 完整推导相位反冲：目标比特置 $\ket{-}$ 时 $U_f\ket{x}\ket{-}=(-1)^{f(x)}\ket{x}\ket{-}$；
+  \item 逐列演算 Deutsch 算法，理解“1 次询问判定恒常/平衡”的来龙去脉；
+  \item 推导 $\Hh^{\ot n}\ket{x}=\frac{1}{\sqrt{2^n}}\sum_z(-1)^{x\cdot z}\ket{z}$，
+  并用它理解 Deutsch--Jozsa 与 Bernstein--Vazirani 算法；
+  \item 掌握 Simon 算法的量子部分与经典后处理（线性方程组），知道其复杂度优势；
+  \item 体会“相位反冲 + Hadamard 干涉”这一套路，为第 8 章 Shor 算法埋下伏笔。
+\end{itemize}
+\end{goals}
+
+从本章起，我们开始回答全书最激动人心的问题：\emph{量子计算机到底能比经典计算机快多少？
+快在哪里？}为了把“快”说清楚，需要先约定一个公平的赛场——\textbf{黑箱模型}：我们不
+关心函数 $f$ 是怎么算的，只关心为了完成任务\textbf{最少要问它多少次}。第 5 章学到的
+门（特别是 $H$、CNOT）与技巧（逐列演算、相位反冲）将在本章组装成四个真正的量子算法：
+Deutsch、Deutsch--Jozsa、Bernstein--Vazirani 与 Simon。它们的问题都很“玩具”，但
+Deutsch--Jozsa 展示了指数加速的可能形态，Simon 更是历史上第一个被证明相对经典算法有
+指数级优势的量子算法——第 8 章的 Shor 分解算法正是它的“直系后代”。
+
+\section{黑箱模型：一次询问，同时算完所有答案}
+
+\subsection{黑箱 \texorpdfstring{$U_f$}{Uf} 的定义}
+
+研究算法效率时，常把待研究的函数装进一个“黑箱”（oracle）：我们\textbf{只能询问}
+$x\mapsto f(x)$ 的值，看不到黑箱内部的任何实现。任务的代价就用\textbf{询问次数}来衡量
+——这称为询问复杂度（query complexity）。经典黑箱每次吃进一个 $x$、吐出一个 $f(x)$；
+量子黑箱则必须是量子门：询问要用酉矩阵表示，而经典查询 $(x,0)\mapsto(x,f(x))$ 会抹掉
+信息、不可逆，于是量子黑箱把输出“异或”到第二个寄存器上以保持可逆：
+
+\begin{definition}[量子黑箱]
+设 $f:\{0,1\}^n\to\{0,1\}$。对应的量子黑箱是作用在 $n+1$ 个量子比特上的酉门
+\begin{equation}
+U_f\ket{x}\ket{y}=\ket{x}\ket{y\oplus f(x)},
+\label{eq:ch6-oracle}
+\end{equation}
+其中 $x\in\{0,1\}^n$、$y\in\{0,1\}$。当第二寄存器置 $\ket0$ 时，
+$U_f\ket{x}\ket0=\ket{x}\ket{f(x)}$，这正是经典查询的量子化。
+\end{definition}
+
+两个立即可验证的性质：(1) $U_f$ 以自身为逆，因为
+\[
+U_fU_f\ket{x}\ket{y}=\ket{x}\ket{y\oplus f(x)\oplus f(x)}=\ket{x}\ket{y};
+\]
+(2) 对多比特输出 $f:\{0,1\}^n\to\{0,1\}^n$（Simon 算法需要），把 $\oplus$ 理解为逐比特
+异或、$y$ 取 $n$ 比特，\cref{eq:ch6-oracle} 原样成立，$U_f$ 仍是酉门。
+
+\subsection{量子并行性：一次询问，算出全部 \texorpdfstring{$2^n$}{2\^{}n} 个值}
+
+第 5 章说过：$H$ 门制造叠加。对 $n$ 个 $\ket0$ 各作用一个 $H$，得到全部 $2^n$ 个输入
+的等权叠加：
+
+\begin{equation}
+\Hh^{\ot n}\ket{0}^{\ot n}
+=\bigl(\Hh\ket0\bigr)^{\ot n}
+=\Bigl(\frac{\ket0+\ket1}{\sqrt2}\Bigr)^{\ot n}
+=\frac{1}{\sqrt{2^n}}\sum_{x\in\{0,1\}^n}\ket{x}.
+\label{eq:ch6-h0n}
+\end{equation}
+
+（最后一步：$n$ 个括号相乘展开，每个比特选 $\ket0$ 或 $\ket1$ 恰好枚举全部 $2^n$ 个
+比特串 $x$，每个系数都是 $2^{-n/2}$。）现在把第二寄存器置 $\ket0$ 并作用一次 $U_f$：
+
+\begin{equation}
+U_f\Bigl(\frac{1}{\sqrt{2^n}}\sum_{x}\ket{x}\Bigr)\ket0
+=\frac{1}{\sqrt{2^n}}\sum_{x}\ket{x}\ket{f(x)}.
+\label{eq:ch6-parallel}
+\end{equation}
+
+\begin{qnotice}{“并行性”是真的，但“读不出来”}
+\cref{eq:ch6-parallel} 令人振奋：\textbf{只问了一次黑箱，结果态里同时装着全部 $2^n$ 个
+函数值} $f(0\cdots0),\dots,f(1\cdots1)$——经典计算机做同样的事至少要 $2^n$ 次询问。
+但是别高兴得太早：这个态是叠加的，一旦测量，只能随机得到\textbf{一个} $(x,f(x))$，
+其余 $2^n-1$ 个答案全部丢失。\emph{量子并行性本身不带来加速}，加速来自下一步——用
+干涉把叠加中“有用的部分”放大、把“无用的部分”抵消。这正是本章四个算法共同的主线。
+\end{qnotice}
+
+\subsection{相位反冲：把答案写进相位}
+
+把目标比特从 $\ket0$ 换成 $\ket{-}=\frac{\ket0-\ket1}{\sqrt2}$，同样的黑箱会“变魔法”。
+逐项推导：
+
+\[
+U_f\ket{x}\ket{-}
+=U_f\ket{x}\frac{\ket0-\ket1}{\sqrt2}
+=\frac{U_f\ket{x}\ket0-U_f\ket{x}\ket1}{\sqrt2}
+=\frac{\ket{x}\ket{f(x)}-\ket{x}\ket{1\oplus f(x)}}{\sqrt2}.
+\]
+
+分两种情况：若 $f(x)=0$，则 $\frac{\ket0-\ket1}{\sqrt2}=\ket{-}$，即
+$U_f\ket{x}\ket{-}=\ket{x}\ket{-}$；若 $f(x)=1$，则 $\frac{\ket1-\ket0}{\sqrt2}
+=-\ket{-}$，即 $U_f\ket{x}\ket{-}=-\ket{x}\ket{-}$。合并即得相位反冲公式：
+
+\begin{equation}
+U_f\ket{x}\ket{-}=(-1)^{f(x)}\ket{x}\ket{-}.
+\label{eq:ch6-kickback}
+\end{equation}
+
+目标比特 $\ket{-}$ 纹丝不动，函数值 $f(x)\in\{0,1\}$ 却以 $(-1)^{f(x)}$ 的相位形式
+“刻”在了输入比特上。若输入本身是叠加 $\sum_x c_x\ket{x}$，由线性性立即得到
+
+\begin{equation}
+U_f\Bigl(\sum_{x} c_x\ket{x}\Bigr)\ket{-}
+=\sum_{x} c_x\,(-1)^{f(x)}\ket{x}\ket{-}.
+\label{eq:ch6-kickback-super}
+\end{equation}
+
+\begin{qmethod}{相位反冲：把答案写进相位}
+面对“$f(x)$ 是 $0$ 还是 $1$”这样的问题，与其把答案存进一个比特（需要读出来），不如
+把答案\textbf{写成相位} $(-1)^{f(x)}$：答案不同 → 相位差 $\pi$ → 后续干涉时相长或相消。
+套路：目标比特放 $\ket{-}$，黑箱自动把 $f$ 的每个答案“反冲”成第一寄存器上的相位图样，
+再用 $H$ 门把相位图样转成可读的输出（“读出”部分见 \cref{sec:ch6-deutschjozsa} 的
+$\Hh^{\ot n}$ 公式）。本章四个算法、乃至第 8 章的 Shor 算法，全都是这条流水线。
+\end{qmethod}
+
+\begin{qexample}{量子并行性与相位反冲的最小数值例}\label{ex:ch6-parallel}
+设 $n=2$，$f(x_1x_2)=x_1\cdot x_2$（$\mathsf{AND}$ 函数）。写出
+(1) \cref{eq:ch6-parallel} 的叠加态；(2) \cref{eq:ch6-kickback-super} 的相位反冲态，
+其中输入取 $\ket{+}^{\ot2}$。
+\sikao{$n=2$ 时叠加只有四项，逐一列出即可；第二问注意 $\ket{+}^{\ot2}$ 恰是
+$\Hh^{\ot2}\ket{0}^{\ot2}$。}
+\jiexi (1) $f(00)=0,\ f(01)=0,\ f(10)=0,\ f(11)=1$，代入 \cref{eq:ch6-parallel}：
+\begin{align*}
+&U_f\Bigl(\frac{\ket{00}+\ket{01}+\ket{10}+\ket{11}}{2}\Bigr)\ket0\\
+&\qquad=\frac{\ket{00}\ket0+\ket{01}\ket0+\ket{10}\ket0+\ket{11}\ket1}{2}.
+\end{align*}
+一次询问后，四个函数值全部出现在叠加态中。(2) 由 \cref{eq:ch6-kickback-super}，
+\begin{align*}
+U_f\ket{+}^{\ot2}\ket{-}
+&=\frac{(-1)^0\ket{00}+(-1)^0\ket{01}+(-1)^0\ket{10}+(-1)^1\ket{11}}{2}\ket{-}\\
+&=\frac{\ket{00}+\ket{01}+\ket{10}-\ket{11}}{2}\ket{-}.
+\end{align*}
+唯一的相位 $-1$ 出现在 $x=11$ 处——函数值 $f(11)=1$ 的信息完整地以相位形式保存在叠加
+态里。
+\pingzhu{对比两个输出：前者把答案写在第二寄存器（读出即坍缩），后者把答案写在相位
+（读出前可先做干涉）。本章所有加速都来自后一种写法。}
+\end{qexample}
+
+\section{Deutsch 算法：1 比特函数的一次询问判定}\label{sec:ch6-deutsch}
+
+\subsection{问题与经典下界}
+
+\begin{definition}[Deutsch 问题]
+设 $f:\{0,1\}\to\{0,1\}$，承诺 $f$ 是下列两种之一：
+\begin{itemize}
+  \item \textbf{恒常}（constant）：$f(0)=f(1)$；
+  \item \textbf{平衡}（balanced）：$f(0)\neq f(1)$。
+\end{itemize}
+问：只通过询问黑箱，判断 $f$ 属于哪一种？
+\end{definition}
+
+$1$ 比特函数一共只有 $4$ 个，如表 \ref{tab:ch6-f4} 所示。
+
+\begin{table}[htbp]
+\centering
+\caption{1 比特函数的四种可能}
+\label{tab:ch6-f4}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$x$ & $f_1(x)$ & $f_2(x)$ & $f_3(x)$ & $f_4(x)$ \\
+\midrule
+0 & 0 & 1 & 0 & 1 \\
+1 & 0 & 1 & 1 & 0 \\
+\midrule
+类别 & 恒常 & 恒常 & 平衡 & 平衡 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+经典上需要几次询问？\textbf{答案是 2 次，且 1 次不够}。为什么 1 次不够：只询问
+$f(0)$，若得到 $0$，那么 $f_1$（恒常）与 $f_3$（平衡）都与这个答案相容，无法区分；
+若得到 $1$ 同理。而询问 $f(0)$ 与 $f(1)$ 两次后，答案自然水落石出。于是经典查询数是
+$2$，量子算法将把这个数字压到 $1$。
+
+\subsection{电路与逐列推导}
+
+Deutsch 算法的电路如 \cref{fig:ch6-deutsch}：两个比特都过 $H$，作用黑箱 $U_f$，第一
+比特再过一次 $H$，然后测量第一比特。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{0}} & \gate{\Hh} & \gate[2]{U_f} & \gate{\Hh} & \meter{} & \cw \\
+\lstick{\ket{1}} & \gate{\Hh} & \qw & \qw & \qw & \qw
+\end{quantikz}
+\caption{Deutsch 算法电路：测量第一比特，输出 $0$ 表示 $f$ 恒常，输出 $1$ 表示 $f$ 平衡。}
+\label{fig:ch6-deutsch}
+\end{figure}
+
+按第 5 章的“逐列演算”法走一遍。输入 $\ket{\psi_0}=\ket0\ket1$。
+
+\textbf{第 1 列}（$\Hh\ot\Hh$）：
+\[
+\ket{\psi_1}=\Hh\ket0\ot\Hh\ket1=\ket{+}\ket{-}.
+\]
+
+\textbf{第 2 列}（$U_f$）：对 \cref{eq:ch6-kickback-super} 取输入 $\ket+$，
+\begin{equation}
+\ket{\psi_2}=U_f\ket{+}\ket{-}
+=\frac{1}{\sqrt2}\bigl[(-1)^{f(0)}\ket0+(-1)^{f(1)}\ket1\bigr]\ket{-}.
+\label{eq:ch6-deutsch2}
+\end{equation}
+相位图样 $(-1)^{f(0)},(-1)^{f(1)}$ 已就位：恒常时两相位相同，平衡时两相位相反。
+
+\textbf{第 3 列}（$\Hh\ot\Id$）：用 $\Hh\ket{x}=\frac{\ket0+(-1)^x\ket1}{\sqrt2}$ 展开，
+\begin{equation}
+\ket{\psi_3}=\frac12\Bigl[\bigl((-1)^{f(0)}+(-1)^{f(1)}\bigr)\ket0
++\bigl((-1)^{f(0)}-(-1)^{f(1)}\bigr)\ket1\Bigr]\ket{-}.
+\label{eq:ch6-deutsch3}
+\end{equation}
+
+现在读数：若 $f$ 恒常，$(-1)^{f(0)}=(-1)^{f(1)}$，\cref{eq:ch6-deutsch3} 中 $\ket1$ 的
+系数相消为 $0$，状态为 $\pm\ket0\ket{-}$；若 $f$ 平衡，$\ket0$ 的系数相消为 $0$，状态为
+$\pm\ket1\ket{-}$。于是\textbf{测量第一比特}：
+
+\[
+\text{测得 }0\ \Longleftrightarrow\ f\text{ 恒常},\qquad
+\text{测得 }1\ \Longleftrightarrow\ f\text{ 平衡},
+\]
+
+两种情形都\textbf{以概率 1} 正确。只问了一次黑箱，就完成了经典需要两次询问才能完成的
+判定。干涉的功劳一目了然：两个分支在 $\ket0$ 或 $\ket1$ 上要么相长、要么相消，把
+“两相位同号还是异号”翻译成了“测到 $0$ 还是 $1$”。
+
+\begin{qexample}{Deutsch 算法的完整数值演练}\label{ex:ch6-deutsch}
+取 $f(x)=\neg x$（即 $f(0)=1$、$f(1)=0$，平衡函数），把 \cref{fig:ch6-deutsch} 的电路
+逐列算到底，验证测量结果为 $1$。
+\sikao{老老实实按 \cref{eq:ch6-deutsch2}、\cref{eq:ch6-deutsch3} 代入数值；也可以从
+最原始的态逐列手算，两种方法对照。}
+\jiexi 由 \cref{eq:ch6-deutsch2}，
+\[
+\ket{\psi_2}=\frac{1}{\sqrt2}\bigl[(-1)^{1}\ket0+(-1)^{0}\ket1\bigr]\ket{-}
+=\frac{-\ket0+\ket1}{\sqrt2}\ket{-}.
+\]
+注意 $\frac{-\ket0+\ket1}{\sqrt2}=-\frac{\ket0-\ket1}{\sqrt2}=-\ket{-}$，故
+$\ket{\psi_2}=-\ket{-}\ket{-}$：第一比特此时已经是 $\ket{-}$。第 3 列
+$\Hh\ot\Id$ 把 $\ket{-}$ 送回 $\ket1$：
+\[
+\ket{\psi_3}=-\ket1\ket{-}.
+\]
+测量第一比特必然得到 $1$（全局相位 $-1$ 不可观测），判定 $f$ 平衡，与 $f=\neg x$ 一致。
+\pingzhu{这个例子还揭示了一个直觉：相位反冲把“答案”写成了第一比特在 $\ket\pm$ 基下的
+指向——恒常对应 $\ket+$、平衡对应 $\ket-$；最后的 $H$ 门只是把 $\ket\pm$ 基“翻译”回
+计算基再测量。整个算法 = “在 $z$ 基里问、在 $x$ 基里写、翻译回 $z$ 基读”。}
+\end{qexample}
+
+\section{Deutsch--Jozsa 算法：从 1 比特到 \texorpdfstring{$n$}{n} 比特}\label{sec:ch6-deutschjozsa}
+
+\subsection{问题与 \texorpdfstring{$\Hh^{\ot n}$}{H⊗n} 的作用公式}
+
+\begin{definition}[Deutsch--Jozsa 问题]
+设 $f:\{0,1\}^n\to\{0,1\}$，承诺 $f$ 要么\textbf{恒常}（所有 $2^n$ 个输入的函数值全同），
+要么\textbf{平衡}（恰好一半输入取 $0$、一半取 $1$）。问：$f$ 属于哪一种？
+\end{definition}
+
+经典确定性算法的最坏情形：即使已经查过 $2^{n-1}$ 个点且答案全相同，仍无法排除
+“第 $2^{n-1}+1$ 个点不同”的可能，故最坏需要 $2^{n-1}+1$ 次询问（对手策略的严格论证见
+章末习题 6.7）。量子算法只需 $1$ 次询问且\textbf{确定}正确——推广的钥匙是下面这个公式。
+
+\begin{theorem}[$\Hh^{\ot n}$ 的作用]\label{thm:ch6-hn}
+对任意 $x\in\{0,1\}^n$，
+\begin{equation}
+\Hh^{\ot n}\ket{x}
+=\frac{1}{\sqrt{2^n}}\sum_{z\in\{0,1\}^n}(-1)^{x\cdot z}\ket{z},
+\qquad
+x\cdot z=\sum_{j=1}^{n}x_j z_j \pmod 2 .
+\label{eq:ch6-hn}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\textbf{逐比特展开}。由单比特公式
+$\Hh\ket{x_j}=\frac{\ket0+(-1)^{x_j}\ket1}{\sqrt2}$，
+\begin{align}
+\Hh^{\ot n}\ket{x}
+&=\bigotimes_{j=1}^{n}\Hh\ket{x_j}
+=\frac{1}{\sqrt{2^n}}\bigotimes_{j=1}^{n}\bigl(\ket0+(-1)^{x_j}\ket1\bigr)
+\nonumber\\
+&=\frac{1}{\sqrt{2^n}}\sum_{z\in\{0,1\}^n}\,
+\Bigl(\prod_{j=1}^{n}\chi_j(z_j)\Bigr)\ket{z},
+\label{eq:ch6-hn-mid}
+\end{align}
+其中第 $j$ 个括号对 $\ket z$ 的贡献是
+$\chi_j(z_j)=\begin{cases}1,&z_j=0,\\(-1)^{x_j},&z_j=1\end{cases}$——展开 $n$ 个括号
+恰好枚举全部 $2^n$ 个比特串 $z$，每个 $z$ 取到一项。把所有因子乘起来：
+\[
+\prod_{j=1}^{n}\chi_j(z_j)
+=\prod_{j:z_j=1}(-1)^{x_j}
+=(-1)^{\sum_{j:z_j=1}x_j}
+=(-1)^{\sum_{j=1}^{n}x_jz_j}
+=(-1)^{x\cdot z}.
+\]
+（倒数第二个等号是因为：$z_j=0$ 的项对模 $2$ 和没有贡献，$z_j=1$ 的项贡献 $x_j$，与
+逐比特乘积 $\prod$ 一致。）代回 \cref{eq:ch6-hn-mid} 即得 \cref{eq:ch6-hn}。
+\end{proof}
+
+先看 $n=2$ 的具体形态以建立手感：取 $x=10$，
+\[
+\Hh^{\ot2}\ket{10}
+=\frac{\ket0+\ket1}{\sqrt2}\ot\frac{\ket0-\ket1}{\sqrt2}
+=\frac{\ket{00}-\ket{01}+\ket{10}-\ket{11}}{2},
+\]
+与 \cref{eq:ch6-hn} 对照：$x\cdot z=x_1z_1+x_2z_2=z_1$（因 $x_2=0$），系数
+$(-1)^{z_1}$ 恰为 $+,-,+,-$。\cref{eq:ch6-hn} 有两重身份：它是\textbf{读出工具}——
+把相位图样 $(-1)^{x\cdot z}$ 变成基矢 $\ket z$ 的叠加；它也是\textbf{傅里叶变换}——
+在 $\{0,1\}^n$ 上的离散傅里叶变换（见 \cref{sec:ch6-bv} 末的伏笔）。
+
+\begin{qexample}{$\Hh^{\ot2}\ket{11}$ 的逐比特展开}\label{ex:ch6-hn}
+用两种方法计算 $\Hh^{\ot2}\ket{11}$：(1) 先算两个单比特结果再张量积；
+(2) 直接用 \cref{eq:ch6-hn}。核对两种结果一致。
+\sikao{方法 (1) 是“乘开”，方法 (2) 是“套公式”；$x=11$ 时 $x\cdot z=z_1+z_2$。}
+\jiexi (1) $\Hh\ket1=\ket-$，故
+\[
+\Hh^{\ot2}\ket{11}=\ket{-}\ot\ket{-}
+=\frac{\ket{00}-\ket{01}-\ket{10}+\ket{11}}{2}.
+\]
+(2) $x\cdot z=1\cdot z_1+1\cdot z_2=z_1+z_2\pmod2$，由 \cref{eq:ch6-hn}：
+\[
+\Hh^{\ot2}\ket{11}
+=\frac{1}{2}\Bigl[\ket{00}+(-1)^1\ket{01}+(-1)^1\ket{10}+(-1)^{0}\ket{11}\Bigr]
+=\frac{\ket{00}-\ket{01}-\ket{10}+\ket{11}}{2}.
+\]
+两种方法完全一致。
+\pingzhu{本例展示了 \cref{eq:ch6-hn} 的意义：把“逐比特乘开”的繁琐过程压缩成“数
+$x\cdot z$ 的奇偶性”这一步。$n$ 更大时（$n=100$ 有 $2^{100}$ 项），公式化的写法是唯一
+可操作的办法。}
+\end{qexample}
+
+\subsection{算法与判定}
+
+Deutsch--Jozsa 电路如 \cref{fig:ch6-dj}，与 Deutsch 电路结构完全相同，只是第一寄存器
+换成 $n$ 个比特。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{0}^{\ot n}$} & \qwbundle{} & \gate{\Hh^{\ot n}} & \gate[2]{U_f} & \gate{\Hh^{\ot n}} & \meter{} & \cw \\
+\lstick{\ket{1}} & \gate{\Hh} & \qw & \qw & \qw & \qw & \qw
+\end{quantikz}
+\caption{Deutsch--Jozsa 算法电路：第一寄存器 $n$ 比特。测量 $n$ 个比特，全为 $0$ 表示
+$f$ 恒常，否则表示 $f$ 平衡。}
+\label{fig:ch6-dj}
+\end{figure}
+
+逐列演算。输入 $\ket{0}^{\ot n}\ket1$。第 1 列 $\Hh^{\ot(n+1)}$ 后，由
+\cref{eq:ch6-h0n}：
+$\ket{\psi_1}=\frac{1}{\sqrt{2^n}}\sum_x\ket{x}\ket{-}$。第 2 列 $U_f$ 后，由
+\cref{eq:ch6-kickback-super}：
+$\ket{\psi_2}=\frac{1}{\sqrt{2^n}}\sum_x(-1)^{f(x)}\ket{x}\ket{-}$。第 3 列
+$\Hh^{\ot n}\ot\Id$ 后，用 \cref{eq:ch6-hn} 展开每个 $\ket x$：
+
+\begin{equation}
+\ket{\psi_3}
+=\frac{1}{\sqrt{2^n}}\sum_{x}(-1)^{f(x)}
+\Bigl(\frac{1}{\sqrt{2^n}}\sum_{z}(-1)^{x\cdot z}\ket{z}\Bigr)\ket{-}
+=\sum_{z}\Bigl(\frac{1}{2^n}\sum_{x}(-1)^{f(x)+x\cdot z}\Bigr)\ket{z}\ket{-}.
+\label{eq:ch6-dj-final}
+\end{equation}
+
+测量第一寄存器，得到 $z$ 的概率是
+$\Prb(z)=\abs{\frac{1}{2^n}\sum_x(-1)^{f(x)+x\cdot z}}^2$。特别地，$z=0^n$ 的振幅是
+
+\begin{equation}
+\frac{1}{2^n}\sum_{x\in\{0,1\}^n}(-1)^{f(x)}
+=
+\begin{cases}
+\pm1, & f\text{ 恒常},\\
+0, & f\text{ 平衡}.
+\end{cases}
+\label{eq:ch6-dj-zero}
+\end{equation}
+
+于是判定规则极其干净：\textbf{测出全零 $\Longleftrightarrow$ $f$ 恒常；测出任何非零
+$\Longleftrightarrow$ $f$ 平衡}，一次询问、零错误概率。三种模型的对比见表
+\ref{tab:ch6-dj}。
+
+\begin{table}[htbp]
+\centering
+\caption{Deutsch--Jozsa 问题：三种计算模型的询问次数}
+\label{tab:ch6-dj}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+计算模型 & 询问次数 & 是否保证正确 \\
+\midrule
+经典确定性算法 & $2^{n-1}+1$（最坏情形） & 是 \\
+经典随机算法 & $\bigO{1}$ 次抽样 & 有错误概率 \\
+量子算法（Deutsch--Jozsa） & $1$ & 是（确定性） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qnotice}{诚实交代：优势是对确定性算法而言的}
+表 \ref{tab:ch6-dj} 值得细看：经典\textbf{随机}算法随机抽几个点，若遇到两个不同值即为
+平衡、否则猜恒常，出错概率随抽样数指数下降，所以也可以做到 $\bigO{1}$ 次询问——代价
+是允许小概率出错。Deutsch--Jozsa 的价值在于：\emph{在最严格的“确定性、零误差”尺度下}，
+$1$ 次对 $2^{n-1}+1$ 次是指数级加速；它更重要的价值是\textbf{首次展示了相位反冲 +
+Hadamard 干涉的完整套路}，这一套路在 Bernstein--Vazirani 与 Simon 算法中换一个包装
+继续发威。
+\end{qnotice}
+
+\begin{qmethod}{从 1 比特到 $n$ 比特的推广套路}
+Deutsch $\to$ Deutsch--Jozsa 的推广只有三步，可以移植到很多场景：
+(1) \textbf{乘开}：把单比特的 $\ket+=\frac{\ket0+\ket1}{\sqrt2}$ 换成 $n$ 份的张量积
+$\frac{1}{\sqrt{2^n}}\sum_x\ket{x}$（\cref{eq:ch6-h0n}）；
+(2) \textbf{求和}：单比特求和 $\sum_{x\in\{0,1\}}$ 换成 $\sum_{x\in\{0,1\}^n}$，判断
+条件从“两个相位同号/异号”换成“$2^n$ 个相位求和相长/相消”；
+(3) \textbf{找特殊点}：单比特的读出目标 $\ket0/\ket1$ 换成 $n$ 比特的全零串 $0^n$——
+因为 $\frac{1}{2^n}\sum_x(-1)^{f(x)}$ 的相消与否恰好编码了“恒常/平衡”。
+遇到“$n$ 比特版本”的问题，先问自己：这三步里哪一步会卡住？
+\end{qmethod}
+
+\begin{qexample}{Deutsch--Jozsa 的数值振幅分析}\label{ex:ch6-dj}
+设 $n=2$，$f(x_1x_2)=x_1\oplus x_2$（平衡函数）。按 \cref{eq:ch6-dj-final} 计算
+$\ket{\psi_3}$ 中四个 $z$ 的振幅，验证 $z=00$ 的振幅为零，并指出测量会得到什么。
+\sikao{先列 $f$ 的真值表，再对每个 $z$ 计算内层求和 $\sum_x(-1)^{f(x)+x\cdot z}$；
+一共 $4\times4=16$ 个符号，逐一相加即可。}
+\jiexi $f(00)=0,\ f(01)=1,\ f(10)=1,\ f(11)=0$。记
+$A(z)=\frac{1}{4}\sum_x(-1)^{f(x)+x\cdot z}$，逐项求和：
+\begin{align*}
+A(00)&=\tfrac14\bigl[(-1)^{0+0}+(-1)^{1+0}+(-1)^{1+0}+(-1)^{0+0}\bigr]
+=\tfrac14\bigl[1-1-1+1\bigr]=0,\\
+A(01)&=\tfrac14\bigl[(-1)^{0+0}+(-1)^{1+1}+(-1)^{1+0}+(-1)^{0+1}\bigr]
+=\tfrac14\bigl[1+1-1-1\bigr]=0,\\
+A(10)&=\tfrac14\bigl[(-1)^{0+0}+(-1)^{1+0}+(-1)^{1+1}+(-1)^{0+1}\bigr]
+=\tfrac14\bigl[1-1+1-1\bigr]=0,\\
+A(11)&=\tfrac14\bigl[(-1)^{0+0}+(-1)^{1+1}+(-1)^{1+1}+(-1)^{0+0}\bigr]
+=\tfrac14\bigl[1+1+1+1\bigr]=1.
+\end{align*}
+故 $\ket{\psi_3}=\ket{11}\ket{-}$：测量第一寄存器必然得到 $11$——非全零，判定平衡。
+\pingzhu{本例中四个振幅里只有 $z=11$ 存活，比“全零相消”更强。原因：$f(x)=x_1\oplus
+x_2=x\cdot 11$，相位图样 $(-1)^{f(x)}$ 恰是一个“纯字符”，$\Hh^{\ot2}$ 把它聚焦成
+单点 $\ket{11}$。这正是下一节 Bernstein--Vazirani 算法的思想：读出相位图样里的隐藏串。}
+\end{qexample}
+
+\section{Bernstein--Vazirani 算法：一次询问读出隐藏串}\label{sec:ch6-bv}
+
+\subsection{问题与经典下界}
+
+\begin{definition}[Bernstein--Vazirani 问题]
+设隐藏串 $s\in\{0,1\}^n$，黑箱实现
+\[
+f(x)=s\cdot x=\sum_{j=1}^{n}s_j x_j \pmod 2 .
+\]
+问：恢复出 $s$？
+\end{definition}
+
+经典算法要几次询问？答案是 $n$ 次：依次询问 $e_1=(1,0,\dots,0),\dots,e_n=(0,\dots,0,1)$，
+由 $f(e_j)=s_j$ 逐个读出 $s$ 的每一位。少于 $n$ 次行不行？不行：每问一次只能得到
+“$s$ 与 $x$ 的内积”这一个模 $2$ 方程，$n-1$ 次询问只给出 $n-1$ 个方程，总有两个不同的
+$s$ 与全部答案相容，无法区分（严格论证见习题 6.11）。量子算法只需 $1$ 次询问。
+
+\subsection{算法：同一个电路，另一个承诺}
+
+电路与 Deutsch--Jozsa 完全相同（\cref{fig:ch6-bv}），黑箱换成 $f(x)=s\cdot x$。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{0}^{\ot n}$} & \qwbundle{} & \gate{\Hh^{\ot n}} & \gate[2]{U_f} & \gate{\Hh^{\ot n}} & \meter{} & \cw \\
+\lstick{\ket{1}} & \gate{\Hh} & \qw & \qw & \qw & \qw & \qw
+\end{quantikz}
+\caption{Bernstein--Vazirani 算法电路（与 Deutsch--Jozsa 相同）：测量第一寄存器，直接
+读出隐藏串 $s$。}
+\label{fig:ch6-bv}
+\end{figure}
+
+第 2 列之后，由 \cref{eq:ch6-kickback-super}：
+$\ket{\psi_2}=\frac{1}{\sqrt{2^n}}\sum_x(-1)^{s\cdot x}\ket{x}\ket{-}$——隐藏串 $s$ 已经
+以相位图样 $(-1)^{s\cdot x}$ 的形式挂在每个 $\ket x$ 上。第 3 列用 \cref{eq:ch6-hn}
+读出：
+
+\[
+\ket{\psi_3}
+=\frac{1}{\sqrt{2^n}}\sum_{x}(-1)^{s\cdot x}
+\Bigl(\frac{1}{\sqrt{2^n}}\sum_{z}(-1)^{x\cdot z}\ket{z}\Bigr)\ket{-}
+=\sum_{z}\Bigl(\frac{1}{2^n}\sum_{x}(-1)^{(s\oplus z)\cdot x}\Bigr)\ket{z}\ket{-}.
+\]
+
+内层求和是一个“正交性引理”：
+
+\begin{lemma}[模 $2$ 正交性]\label{lem:ch6-bv-orth}
+对任意 $w\in\{0,1\}^n$，
+\begin{equation}
+\sum_{x\in\{0,1\}^n}(-1)^{w\cdot x}
+=
+\begin{cases}
+2^n, & w=0^n,\\
+0, & w\neq0^n.
+\end{cases}
+\label{eq:ch6-bv-orth}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+$w=0^n$ 时每一项都是 $1$，共 $2^n$ 项。$w\neq0^n$ 时取 $j$ 使 $w_j=1$，把 $x$ 按
+“第 $j$ 位是否为 $1$”两两配对：$x$ 与 $x\oplus e_j$ 一对，且
+$w\cdot(x\oplus e_j)=w\cdot x+w_j=w\cdot x+1$，故
+$(-1)^{w\cdot(x\oplus e_j)}=-(-1)^{w\cdot x}$，每一对恰好抵消，总和为 $0$。
+\end{proof}
+
+取 $w=s\oplus z$：仅当 $s\oplus z=0^n$，即 $z=s$ 时内层求和非零。于是
+
+\begin{equation}
+\ket{\psi_3}=\ket{s}\ket{-},
+\label{eq:ch6-bv-final}
+\end{equation}
+
+\textbf{测量第一寄存器，以概率 $1$ 得到 $s$}。一次询问，读出全部 $n$ 位隐藏信息。
+
+\begin{qexample}{Bernstein--Vazirani 的数值演练（$n=3$）}\label{ex:ch6-bv}
+设 $n=3$、$s=110$，即 $f(x)=x_1\oplus x_2$。写出 $f$ 的真值表，按算法推导最终态，并
+说明测量结果。
+\sikao{真值表按 $x$ 从 $000$ 到 $111$ 逐行列出；相位图样 $(-1)^{f(x)}$ 应与
+$(-1)^{(110)\cdot x}$ 完全一致。}
+\jiexi 真值表：
+\begin{center}
+\begin{tabular}{@{}c|cccccccc@{}}
+\toprule
+$x$ & 000 & 001 & 010 & 011 & 100 & 101 & 110 & 111 \\
+\midrule
+$f(x)=x_1\oplus x_2$ & 0 & 0 & 1 & 1 & 1 & 1 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{center}
+核对相位图样：$(110)\cdot x=x_1+x_2\pmod2=f(x)$，故 $(-1)^{f(x)}=(-1)^{(110)\cdot x}$
+对全部 $8$ 个 $x$ 成立。第 2 列后
+$\ket{\psi_2}=\frac{1}{\sqrt8}\sum_x(-1)^{(110)\cdot x}\ket{x}\ket{-}$；第 3 列后由
+\cref{eq:ch6-bv-final}：
+$\ket{\psi_3}=\ket{110}\ket{-}$。测量第一寄存器必然得到 $110$，即隐藏串 $s$。
+\pingzhu{注意信息流向：$f$ 的真值表有 $8$ 项，经典要问 $3$ 次才能凑齐 $s$ 的三位；量子
+算法把三位信息\textbf{同时}编码进相位（$2^3$ 个相位的整体图样），再用一次
+$\Hh^{\ot3}$ 整体读出。询问次数从 $n$ 降到 $1$，靠的是“相位”这个同时容纳 $2^n$ 个
+符号的载体。}
+\end{qexample}
+
+\textbf{傅里叶变换思想的伏笔。}把 \cref{eq:ch6-hn} 换个角度看：它把“基矢 $\ket x$”
+变成“相位图样 $(-1)^{x\cdot z}$ 的等权叠加”，这正是 $\{0,1\}^n$ 上的\textbf{离散傅里
+叶变换}；而 \cref{eq:ch6-bv-orth} 说明相位图样彼此正交——于是 $\Hh^{\ot n}$ 能把一个
+特定的相位图样“聚焦”成一个单点。Bernstein--Vazirani 做的事可以概括为：\emph{隐藏串
+$s$ 定义了函数 $f$ 的“频率”，量子傅里叶变换把频率谱读出为单点}。把 $\{0,1\}^n$ 换成
+整数环 $\ZZ_N$，把 $s\cdot x$ 换成“模 $N$ 的周期结构”，同样的“傅里叶变换找周期”思想
+就是第 8 章 Shor 算法分解大整数的核心引擎。下一节的 Simon 算法将先展示这个思想的
+“中间形态”。
+
+\section{Simon 算法：找出隐藏的周期}\label{sec:ch6-simon}
+
+\subsection{问题与经典难度}
+
+\begin{definition}[Simon 问题]
+设 $f:\{0,1\}^n\to\{0,1\}^n$，承诺存在\textbf{非零}隐藏串 $s\in\{0,1\}^n$，使得
+\[
+f(x)=f(y)\quad\Longleftrightarrow\quad y=x\ \text{或}\ y=x\oplus s,
+\]
+即 $f$ 是“周期为 $s$”的二对一函数：$f(x)=f(x\oplus s)$，且每个函数值恰好被两个输入
+取到。问：求出 $s$？
+\end{definition}
+
+经典上这个问题有多难？$f$ 没有任何结构可以利用（黑箱承诺的 $s$ 对经典算法不可见），
+要发现“$f(x)=f(y)$”这样的\textbf{碰撞}只能靠生日攻击：随机询问 $\Theta(2^{n/2})$ 个点
+才能以常数概率撞到一对 $(x,y)$ 满足 $f(x)=f(y)$，从而 $s=x\oplus y$。已知没有经典算法
+能做得比 $\Theta(2^{n/2})$ 好（这是可证明的下界）。量子算法将用 $\bigO{n}$ 次询问解决。
+
+\subsection{电路与量子部分推导}
+
+电路如 \cref{fig:ch6-simon}：两个 $n$ 比特寄存器；第一寄存器过 $H^{\ot n}$，作用黑箱
+$U_f$（现在 $f$ 是 $n$ 比特输出，$U_f\ket{x}\ket{y}=\ket{x}\ket{y\oplus f(x)}$），测量
+第二寄存器，再对第一寄存器过 $H^{\ot n}$，测量第一寄存器。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{0}^{\ot n}$} & \qwbundle{} & \gate{\Hh^{\ot n}} & \gate[2]{U_f} & \gate{\Hh^{\ot n}} & \meter{} & \cw \\
+\lstick{$\ket{0}^{\ot n}$} & \qwbundle{} & \qw & \qw & \meter{} & \cw & \cw
+\end{quantikz}
+\caption{Simon 算法电路：先测第二寄存器（得到函数值 $f(x_0)$），再测第一寄存器（得到
+满足 $y\cdot s=0$ 的随机串 $y$）。}
+\label{fig:ch6-simon}
+\end{figure}
+
+逐列演算。输入 $\ket{0}^{\ot n}\ket{0}^{\ot n}$。
+
+\textbf{第 1 列}（$\Hh^{\ot n}\ot\Id$）：由 \cref{eq:ch6-h0n}，
+$\ket{\psi_1}=\frac{1}{\sqrt{2^n}}\sum_x\ket{x}\ket{0}^{\ot n}$。
+
+\textbf{第 2 列}（$U_f$）：
+$\ket{\psi_2}=\frac{1}{\sqrt{2^n}}\sum_x\ket{x}\ket{f(x)}$。
+
+\textbf{测量第二寄存器}：得到一个具体的函数值 $f(x_0)$（$x_0$ 未知）。按 Born 规则与
+坍缩规则，第一寄存器坍缩为所有满足 $f(x)=f(x_0)$ 的 $\ket x$ 的等权叠加。由二对一承诺，
+恰有两个这样的 $x$：$x_0$ 与 $x_0\oplus s$。于是
+
+\begin{equation}
+\text{第一寄存器状态}=\frac{\ket{x_0}+\ket{x_0\oplus s}}{\sqrt2}.
+\label{eq:ch6-simon-collapse}
+\end{equation}
+
+（注意：测量抹掉了 $x_0$ 的信息——我们不知道 $x_0$ 是谁，也不需要知道。）
+
+\textbf{第 3 列}（$\Hh^{\ot n}$）：由 \cref{eq:ch6-hn} 分别展开两项：
+
+\[
+\Hh^{\ot n}\frac{\ket{x_0}+\ket{x_0\oplus s}}{\sqrt2}
+=\frac{1}{\sqrt{2^{n+1}}}\sum_{z}\Bigl[(-1)^{x_0\cdot z}+(-1)^{(x_0\oplus s)\cdot z}\Bigr]\ket{z}.
+\]
+
+利用 $(-1)^{(x_0\oplus s)\cdot z}=(-1)^{x_0\cdot z}(-1)^{s\cdot z}$，提出公因子：
+
+\begin{equation}
+\Hh^{\ot n}\frac{\ket{x_0}+\ket{x_0\oplus s}}{\sqrt2}
+=\frac{1}{\sqrt{2^{n+1}}}\sum_{z}(-1)^{x_0\cdot z}\bigl(1+(-1)^{s\cdot z}\bigr)\ket{z}.
+\label{eq:ch6-simon-state}
+\end{equation}
+
+关键观察：若 $s\cdot z=1$，则 $1+(-1)^1=0$，该 $\ket z$ 的振幅\textbf{消失}；若
+$s\cdot z=0$，振幅为 $\pm\frac{2}{\sqrt{2^{n+1}}}=\pm\frac{1}{\sqrt{2^{n-1}}}$。于是
+测量第一寄存器时，结果 $y$ 等概率地取遍所有满足
+
+\begin{equation}
+y\cdot s=0 \pmod 2
+\label{eq:ch6-simon-eq}
+\end{equation}
+
+的 $2^{n-1}$ 个串，且绝不可能是 $y\cdot s=1$ 的串。测量并不直接给出 $s$，但每次测量
+都免费送给我们一个\textbf{关于 $s$ 的线性方程} $y\cdot s=0$。
+
+\subsection{经典后处理：解线性方程组}
+
+把量子部分重复运行，收集一串样本 $y^{(1)},y^{(2)},\dots$，每个都满足
+$y^{(k)}\cdot s=0$。这些方程构成 $\FF_2$（二元域）上的齐次线性方程组
+$Y s=0$（$Y$ 的行为各次测得的 $y^{(k)}$）。当样本中有 $n-1$ 个线性无关的 $y$ 时，解空间
+是一维的，恰为 $\{0^n,s\}$；再由承诺 $s\neq0^n$，唯一地解出 $s$。解方程组用高斯消元法，
+复杂度 $\bigO{n^3}$（经典计算）。
+
+需要多少样本？每次测量在 $2^{n-1}$ 个候选 $y$ 中均匀随机取值。直观论证：当前已收集的
+无关方程张成 $k$ 维子空间（$k<n-1$）时，下一个 $y$ 落在该子空间内的概率为
+$\frac{2^{k}}{2^{n-1}}\le\frac12$，即\textbf{每抽一个样本至少有 $1/2$ 的概率使无关方程
+数 $+1$}；从 $k=0$ 到 $k=n-1$ 共需增加 $n-1$ 次，于是约 $2n$ 个样本就足以（以高概率）
+凑齐 $n-1$ 个无关方程。
+
+\begin{qnotice}{诚实交代：严格概率分析超出本书范围}
+“取 $\bigO{n}$ 个样本后方程组的秩达到 $n-1$”可以严格证明（事实上取 $n$ 个样本成功概率
+就至少为 $\prod_{j=2}^{n}(1-2^{1-j})$，当 $n\to\infty$ 时趋于 $\approx0.2888>1/4$；
+重复常数批即可把失败概率压到任意小），但完整的概率推导需要更精细的工具，本书不展开。
+上面的“每次至少 $1/2$ 概率增加秩”的直觉已经抓住了本质：样本空间足够大，凑齐 $n-1$ 个
+无关方程只需线性多个样本。喜欢挑战的读者可尝试章末习题 6.12。
+\end{qnotice}
+
+\begin{qexample}{Simon 算法的完整数值演练（$n=3$）}\label{ex:ch6-simon}
+设 $n=3$、隐藏串 $s=110$，$f$ 定义如下表（可核对：$f(x)=f(x\oplus110)$，且二对一）：
+\begin{center}
+\begin{tabular}{@{}c|cccccccc@{}}
+\toprule
+$x$ & 000 & 001 & 010 & 011 & 100 & 101 & 110 & 111 \\
+\midrule
+$f(x)$ & 001 & 100 & 111 & 010 & 111 & 010 & 001 & 100 \\
+\bottomrule
+\end{tabular}
+\end{center}
+模拟算法的两次测量：假设第一次测第二寄存器得 $001$、接着测第一寄存器得 $y=001$；
+第二次（重新运行）测得 $y=110$。写出第一次坍缩后的第一寄存器状态，列出所得方程组并
+解出 $s$。
+\sikao{由 $f$ 值确定 $x_0$ 的两个候选；坍缩态是 $\frac{\ket{x_0}+\ket{x_0\oplus110}}
+{\sqrt2}$；测量结果必须满足 $y\cdot110=0$，可以先验地检查。}
+\jiexi 第一次：$f(x_0)=001$ 的输入为 $x_0=000$ 与 $000\oplus110=110$，坍缩态
+$\frac{\ket{000}+\ket{110}}{\sqrt2}$。过 $\Hh^{\ot3}$ 后，按 \cref{eq:ch6-simon-state}，
+振幅非零的 $z$ 满足 $z\cdot110=z_1+z_2=0\pmod2$，即 $z\in\{000,001,110,111\}$，各以
+概率 $1/4$ 出现；测得 $y=001$ 是允许的。第二次：假设测得 $y=110$（同样满足
+$y\cdot s=0$）。所得方程组：
+\[
+y^{(1)}\cdot s=s_3=0,\qquad y^{(2)}\cdot s=s_1+s_2=0 \pmod 2 .
+\]
+解空间为 $\{000,110\}$；由承诺 $s\neq000$，得 $s=110$，与设定一致。
+\pingzhu{两个细节值得注意：其一，$y=000$ 的测量结果给出平凡方程 $0=0$，毫无信息量，
+应丢弃重测；其二，本例中两次测量恰好凑齐 $n-1=2$ 个无关方程——一般情形下需要的测量
+次数是 $\bigO{n}$，由上面的直觉论证保证。}
+\end{qexample}
+
+\subsection{复杂度对比与历史意义}
+
+\begin{table}[htbp]
+\centering
+\caption{本章四个黑箱算法的对比（$n$ 为输入比特数）}
+\label{tab:ch6-algos}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+算法 & 问题 & 经典查询数 & 量子查询数 & 核心技巧 \\
+\midrule
+Deutsch & 判定 1 比特函数恒常/平衡 & $2$ & $1$ & 相位反冲 + $H$ 干涉 \\
+Deutsch--Jozsa & 判定 $n$ 比特函数恒常/平衡 & $2^{n-1}+1$（确定性） & $1$（确定） & $\Hh^{\ot n}$ 干涉相消 \\
+Bernstein--Vazirani & 恢复隐藏串 $s$（$f(x)=s\cdot x$） & $n$ & $1$ & 相位编码 $s$ 再读出 \\
+Simon & 求周期 $s$（$f(x)=f(x\oplus s)$） & $\Theta(2^{n/2})$（随机） & $\bigO{n}$ & 干涉留 $y\perp s$＋方程 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+如表 \ref{tab:ch6-algos} 所示，四个算法的复杂度一个比一个惊人，而 Simon 算法是其中
+意义最深远的一个：它是\textbf{第一个被严格证明相对经典算法有指数级加速的问题}
+（经典下界 $\Theta(2^{n/2})$ 可证明，量子只需 $\bigO{n}$ 次询问加 $\bigO{n^3}$ 的经典
+高斯消元）。更关键的是它的思想——\emph{把“周期结构”编码进相位图样，用傅里叶变换把
+图样变成“垂直于周期的随机方程”}——被 Shor 完整继承：把隐藏子群从 $\{0,1\}^n$ 换成
+整数环 $\ZZ_N$，把 $\Hh^{\ot n}$ 换成 $\ZZ_N$ 上的量子傅里叶变换，Simon 算法就变成了
+“Shor 算法的周期查找子程序”，而后者在 1994 年直接撼动了现代公钥密码学。这条从
+Deutsch 到 Shor 的进化路线，是学习量子算法最好的“族谱”。
+
+\begin{qsummary}
+\begin{itemize}
+  \item 黑箱模型：以询问次数衡量算法代价；量子黑箱
+  $U_f\ket{x}\ket{y}=\ket{x}\ket{y\oplus f(x)}$ 是可逆的酉门。
+  \item 量子并行性：一次 $U_f$ 在叠加态上算出全部 $2^n$ 个函数值，但测量只能取一个；
+  真正的加速来自“相位反冲 + 干涉”。
+  \item 相位反冲：$U_f\ket{x}\ket{-}=(-1)^{f(x)}\ket{x}\ket{-}$——把答案写进相位，目标
+  比特纹丝不动。这是本章一切算法的引擎。
+  \item $\Hh^{\ot n}\ket{x}=\frac{1}{\sqrt{2^n}}\sum_z(-1)^{x\cdot z}\ket{z}$：
+  逐比特乘开得到；既是读出工具，也是 $\{0,1\}^n$ 上的傅里叶变换。
+  \item Deutsch：经典 $2$ 次、量子 $1$ 次判定 1 比特函数恒常/平衡，靠 $\ket0/\ket1$ 上
+  的干涉相长/相消。
+  \item Deutsch--Jozsa：$n$ 比特推广，经典确定性 $2^{n-1}+1$ 次、量子 $1$ 次（确定性）：
+  测全零 $\Leftrightarrow$ 恒常。
+  \item Bernstein--Vazirani：$f(x)=s\cdot x$，相位图样 $(-1)^{s\cdot x}$ 被
+  $\Hh^{\ot n}$ 聚焦为单点 $\ket s$，一次询问读出 $s$。
+  \item Simon：测量第二寄存器把第一寄存器坍缩为 $\frac{\ket{x_0}+\ket{x_0\oplus s}}
+  {\sqrt2}$；过 $\Hh^{\ot n}$ 后测量结果 $y$ 恒满足 $y\cdot s=0$；收集 $\bigO{n}$ 个
+  样本解线性方程组即得 $s$。经典需 $\Theta(2^{n/2})$ 次询问，量子只需 $\bigO{n}$ 次——
+  首个被证明的指数级量子加速，是 Shor 算法的模板。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\paragraph*{基础题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em]
+\item 设 $n=1$、$f(x)=x$（恒等函数）。写出 $U_f$ 对四个计算基态的作用及其 $4\times4$
+矩阵（应与 CNOT 相同），并验证 $U_f$ 以自身为逆。
+\item 对 $n=1$、$f(x)=x$，分别取 $x=0,1$ 逐分支验证
+\cref{eq:ch6-kickback}：$U_f\ket{x}\ket{-}=(-1)^{f(x)}\ket{x}\ket{-}$。
+\item 取 $f(x)=x$（平衡函数）。逐列演算 Deutsch 算法，验证测量结果为 $1$。
+（提示：$f(0)=0$、$f(1)=1$。）
+\item 直接计算验证 $\Hh^{\ot2}\ket{11}=\frac{\ket{00}-\ket{01}-\ket{10}+\ket{11}}{2}$，
+并与 \cref{eq:ch6-hn} 的公式对照。
+\item 设 $n=2$、$s=01$，即 $f(x)=x_2$。写出 $f$ 的真值表，按 Bernstein--Vazirani 算法
+推导最终态，验证测量结果为 $01$。
+\item 验证：若 $f\equiv1$（恒常），则 \cref{eq:ch6-dj-zero} 中的振幅为 $-1$，从而
+Deutsch--Jozsa 算法测量第一寄存器得到全零的概率为 $1$。
+\end{enumerate}
+
+\paragraph*{进阶题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em,resume]
+\item 证明经典确定性算法在最坏情形下需要 $2^{n-1}+1$ 次询问才能判定 Deutsch--Jozsa
+问题。（提示：构造“对手策略”——无论算法前 $2^{n-1}$ 次询问什么点，都回答 $0$；此时
+“恒常函数 $f\equiv0$”与“仅在被询问点之外的某处取 $1$ 的平衡函数”都与全部回答相容。）
+\item 用配对法证明 \cref{eq:ch6-bv-orth}，并据此完整推导 Bernstein--Vazirani 算法的
+最终态 \cref{eq:ch6-bv-final}。
+\item 在 Simon 算法例题（$n=3$、$s=110$）中，若测得的两个样本是 $y^{(1)}=001$、
+$y^{(2)}=110$，写出方程组并解出 $s$；若其中一个样本是 $y=000$，说明为什么它毫无
+信息量。
+\item 修改 Deutsch 算法：把目标比特换成 $\ket0$（而不是 $\ket{-}$），推导测量第一比特
+得到 $0$ 的概率，并说明为什么这样无法以概率 $1$ 判定恒常/平衡。
+（提示：$f$ 恒常时概率为 $1$，平衡时概率为 $1/2$。）
+\item 验证 Bernstein--Vazirani 算法的经典下界：任何只做 $n-1$ 次经典询问的算法，都
+存在两个不同的 $s$ 与全部回答相容，从而无法确定 $s$。
+\end{enumerate}
+
+\paragraph*{挑战题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em,resume]
+\item （Simon 成功概率）$n$ 个在 $\{y:y\cdot s=0\}$ 中均匀独立随机抽取的样本张成整个
+$(n-1)$ 维空间的概率为 $\prod_{j=2}^{n}(1-2^{-(j-1)})$。试从“第 $j$ 个样本落入前
+$j-1$ 个样本张成子空间的概率为 $2^{j-1-n}$”出发解释这个乘积，并验证 $n\to\infty$ 时
+它趋于 $\approx0.2888$，从而说明重复常数批测量即可把失败概率压到任意小。
+\end{enumerate}

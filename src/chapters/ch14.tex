@@ -1,0 +1,728 @@
+% ======================================================================
+% 第 14 章 变分量子算法与量子计算应用
+% ======================================================================
+% 本章局部设置：使 amsthm 的 proof 环境标题显示为中文“证明”
+\renewcommand{\proofname}{证明}
+\chapter{变分量子算法与量子计算应用}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 用一句话复述 Feynman 论点，说明为什么“用经典计算机模拟量子系统”指数困难；
+  \item 推导 Trotter 分解的一阶近似公式及其 $\bigO{t^2/n}$ 误差来源；
+  \item 证明 Rayleigh--Ritz 变分原理，并逐步复述 VQE 的完整流程；
+  \item 把给定哈密顿量写成 Pauli 项之和，并说明各 Pauli 项期望值的测量方法；
+  \item 构造 MaxCut 问题的 Cost Hamiltonian，完成三角形图一层 QAOA 期望值的完整计算；
+  \item 概述量子机器学习的主要想法与当前局限，绘制量子计算应用的全景图。
+\end{itemize}
+\end{goals}
+
+第 6--9 章的算法（Deutsch--Jozsa、Grover、Shor 等）给出了漂亮的加速，但它们普遍假设
+一台\textbf{容错}量子计算机——量子比特可以任意精确地操作、任意长期地储存。今天真实
+的量子设备还远达不到这个标准：比特数有限、操作带噪声、退相干时间短。于是诞生了一个
+务实的问题：\emph{在“不完美”的量子硬件上，现在能算点什么有价值的东西？}答案之一就
+是本章的主角——\textbf{变分量子算法}：把量子计算机当成一个“会算期望值的黑盒子”，
+把优化任务交给经典计算机，两者合作。本章先讲变分算法最自然的用武之地（量子模拟），
+再讲它的一般原理（VQE）、在组合优化中的化身（QAOA）、在机器学习中的尝试，最后俯瞰
+整个应用版图。
+
+\section{量子模拟：为什么要用“量子”算“量子”}\label{sec:ch14-sim}
+
+\subsection{Feynman 的观察}
+
+1982 年，Feynman 在一次著名演讲中提出了一个朴素而深刻的观察。一个由 $n$ 个量子比特
+（或 $n$ 个自旋）组成的量子系统，其一般量子态是
+\[
+\ket{\psi}=\sum_{x\in\{0,1\}^n} c_x\ket{x},
+\]
+共 $2^n$ 个复概率幅 $c_x$。经典计算机要“记下”这个态，就必须储存指数多个复数；而
+$n$ 个量子比特天然地\textbf{就是} $2^n$ 维向量——用一个量子系统模拟另一个量子系统，
+维数的“爆炸”被物理系统本身消化了。Feynman 的结论是：\emph{经典计算机模拟量子系统
+原则上代价指数级，而量子计算机模拟量子系统是“天然的”}。这不是抽象的哲学：化学家
+想知道一个分子的基态能量，物理学家想知道高温超导的机理，本质都是在解一个 $n$ 粒子
+的薛定谔方程，而 $n$ 稍大（几十个电子）就已超出任何经典超级计算机的能力。
+
+\subsection{哈密顿量演化与模拟任务}
+
+量子力学中，孤立系统的状态演化由薛定谔方程决定（取 $\hbar=1$）：
+\begin{equation}
+\im\frac{\dd}{\dd t}\ket{\psi(t)}=H\ket{\psi(t)},
+\label{eq:ch14-schrodinger}
+\end{equation}
+其中 $H$ 是系统的\textbf{哈密顿量}（能量算符，厄米矩阵）。若 $H$ 不随时间变化，方程
+的解可以显式写出：
+\begin{equation}
+\ket{\psi(t)}=\e^{-\im Ht}\ket{\psi(0)}.
+\label{eq:ch14-evolution}
+\end{equation}
+你可能会想起第 5 章的一个事实：$H$ 厄米保证 $\e^{-\im Ht}$ 是\textbf{幺正}的，因此
+演化是合法的量子门。于是“量子模拟”任务变得清晰：\emph{给定初态 $\ket{\psi(0)}$ 与
+哈密顿量 $H$，在量子计算机上实现演化算符 $\e^{-\im Ht}$，再通过测量读出我们关心的
+物理量}。
+
+难点在于：物理系统的 $H$ 通常是一堆\textbf{局部相互作用}的和，例如
+\[
+H=\sum_{j=1}^{m}H_j,
+\]
+每个 $H_j$ 只作用在少数几个比特上（如自旋链里的 $Z_jZ_{j+1}$ 项）。单项 $H_j$ 的演化
+$\e^{-\im H_j t}$ 容易用基本门实现；但矩阵指数没有“和的指数等于指数的积”这种好性质：
+\[
+\e^{-\im(A+B)t}\neq \e^{-\im At}\e^{-\im Bt},\qquad \text{除非 }AB=BA.
+\]
+这正是第 2 章强调过的：矩阵（算符）乘法不交换。量子模拟的全部技艺，就在于如何用
+“可实现的局部演化”拼出“不可直接实现的和的演化”。
+
+\subsection{Trotter 分解：化整为零}
+
+Trotter 分解（又称 Lie--Trotter 乘积公式）给出答案：把时间切成 $n$ 小段，每段先演化
+$A$ 再演化 $B$：
+\begin{equation}
+\e^{-\im(A+B)t}=\Bigl(\e^{-\im At/n}\,\e^{-\im Bt/n}\Bigr)^{n}+\bigO{\frac{t^2}{n}}.
+\label{eq:ch14-trotter}
+\end{equation}
+误差随分段数 $n$ 增大按 $1/n$ 减小；$n\to\infty$ 时精确成立。误差的来历值得亲自动手
+算一遍。把每小段指数展开到二阶（略去 $\bigO{(t/n)^3}$ 的项）：
+\[
+\e^{-\im At/n}=I-\im\frac{At}{n}-\frac{A^2t^2}{2n^2}+\cdots,\qquad
+\e^{-\im Bt/n}=I-\im\frac{Bt}{n}-\frac{B^2t^2}{2n^2}+\cdots .
+\]
+两式相乘并保留到 $(t/n)^2$：
+\[
+\e^{-\im At/n}\e^{-\im Bt/n}
+=I-\im(A+B)\frac{t}{n}-\Bigl(\frac{A^2}{2}+AB+\frac{B^2}{2}\Bigr)\frac{t^2}{n^2}
++\cdots ,
+\]
+而“精确目标”一个小段应该是
+\[
+\e^{-\im(A+B)t/n}
+=I-\im(A+B)\frac{t}{n}-\frac{(A+B)^2}{2}\frac{t^2}{n^2}+\cdots ,
+\qquad\text{其中}\quad
+\frac{(A+B)^2}{2}=\frac{A^2}{2}+\frac{AB+BA}{2}+\frac{B^2}{2}.
+\]
+两者相减，常数项、一次项、$A^2,B^2$ 项全部抵消，只剩交换子：
+\begin{equation}
+\e^{-\im At/n}\e^{-\im Bt/n}-\e^{-\im(A+B)t/n}
+=\frac{BA-AB}{2}\cdot\frac{t^2}{n^2}+\bigO{\frac{t^3}{n^3}}
+=\frac{[B,A]\,t^2}{2n^2}+\bigO{\frac{t^3}{n^3}},
+\label{eq:ch14-trotter-err}
+\end{equation}
+其中 $[B,A]=BA-AB$ 是\textbf{对易子}。每段误差 $\bigO{t^2/n^2}$，共 $n$ 段，总误差
+约为 $n$ 倍，即 $\bigO{t^2/n}$——这就是 \cref{eq:ch14-trotter}。特别地，若 $[A,B]=0$
+（两项对易），误差恒为零，公式在任意有限的 $n$ 下都\textbf{精确}成立，这也与
+“$\e^{-\im At}$ 与 $\e^{-\im Bt}$ 可同时对角化”的事实一致。需要更高精度时，有
+Suzuki--Trotter 高阶公式把误差压到 $\bigO{t^{2k+1}/n^{2k}}$，思想相同、构造更精细，
+本书不再展开。
+
+\begin{qexample}{Trotter 一阶公式的验证：展开与数值}
+(1) 用泰勒展开验证 \cref{eq:ch14-trotter-err}：单步乘积与目标指数之差的首项是
+$[B,A]t^2/(2n^2)$。(2) 取 $A=\X$、$B=\Z$、$t=0.1$，计算
+$U_n=\bigl(\e^{-\im \X t/n}\e^{-\im \Z t/n}\bigr)^{n}$ 与精确解
+$\e^{-\im(\X+\Z)t}$ 的矩阵差之 Frobenius 范数（数值结果见解析），验证误差随 $n$
+按 $1/n$ 递减。
+\sikao{第 (1) 问按正文的展开逐步相减即可；第 (2) 问利用 $\e^{-\im\theta\vec n\cdot\vec\sigma}
+=\cos\theta\,I-\im\sin\theta\,(\vec n\cdot\vec\sigma)$ 先写出精确解，再逐项算矩阵。}
+\jiexi
+(1) 已在上文完成：单步误差首项为 $\frac{BA-AB}{2}\frac{t^2}{n^2}=\frac{[B,A]t^2}{2n^2}$，
+随后的项是 $\bigO{t^3/n^3}$；乘上 $n$ 段即得总误差 $\bigO{t^2/n}$。
+
+(2) 精确解：$\X+\Z=\sqrt2\,\vec n\cdot\vec\sigma$，其中 $\vec n=(1,0,1)/\sqrt2$，故
+\[
+\e^{-\im(\X+\Z)t}=\cos(\sqrt2\,t)\,I-\im\sin(\sqrt2\,t)\,\frac{\X+\Z}{\sqrt2}.
+\]
+而 $\e^{-\im\X t/n}=\cos\frac{t}{n}\,I-\im\sin\frac{t}{n}\,\X$，
+$\e^{-\im\Z t/n}=\diag(\e^{-\im t/n},\e^{\im t/n})$。数值计算（$t=0.1$）得：
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+$n$ & $1$ & $10$ & $100$ \\
+\midrule
+$\norm{U_n-\e^{-\im(\X+\Z)t}}_{\mathrm F}$ & $1.41\times10^{-2}$ & $1.41\times10^{-3}$ & $1.41\times10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+$n$ 每增大 $10$ 倍，误差就缩小 $10$ 倍——误差正比于 $1/n$，与 $\bigO{t^2/n}$ 的预测
+完全一致（此处 $t$ 固定，指数只有 $1/n$ 因子）。
+\pingzhu{本例题的 $[B,A]=[\Z,\X]=-2\im\Y$ 不为零，误差可见；若改取 $B$ 为 $I$ 或与
+$\X$ 对易的算符，数值误差会立即消失。对易子的大小衡量“两项之间有多不合作”，是
+Trotter 误差的源头。}
+\end{qexample}
+
+\subsection{量子模拟的应用领域}
+
+量子模拟最诱人的两个战场。其一，\textbf{凝聚态物理}：高温超导、量子磁性、强关联电子
+体系（如 Hubbard 模型）都难以经典求解，而它们的哈密顿量天然具有“局域相互作用”结构，
+正是 Trotter 分解的用武之地。其二，\textbf{量子化学}：分子的电子结构决定其化学性质，
+而电子哈密顿量随电子数指数维数增长；精确算出分子基态能量，就等价于用量子计算机“在
+试管里做实验”。此外，量子场论、核物理、材料设计等领域同样受益。可以说：\emph{模拟
+是量子计算机的“母语”}——Feynman 提出量子计算机的原始动机就在这里，而不是分解整数。
+
+\section{变分原理与 VQE}\label{sec:ch14-vqe}
+
+\subsection{Rayleigh--Ritz 变分原理}
+
+模拟问题里最常见的任务是求哈密顿量的\textbf{基态}（最低能量态）与基态能量。量子力学
+有一个优雅的出发点，叫\textbf{Rayleigh--Ritz 变分原理}：\emph{任意一个量子态上的能量
+期望值都不会低于基态能量}。换句话说，基态能量是“所有态的平均能量”的最小值，求基态
+等价于解一个最小化问题。
+
+\begin{theorem}[Rayleigh--Ritz 变分原理]\label{thm:ch14-variational}
+设哈密顿量 $H$ 的最小特征值（基态能量）为 $E_0$，则对一切归一化态 $\ket{\psi}$，
+\[
+\avg{\psi|H|\psi}\ge E_0,
+\]
+等号成立当且仅当 $\ket{\psi}$ 完全落在能量为 $E_0$ 的本征子空间里。
+\end{theorem}
+
+\begin{proof}
+利用谱分解（第 2 章的谱定理）：厄米算符 $H$ 可写成
+\[
+H=\sum_{j}E_j\proj{u_j},
+\]
+其中 $\ket{u_j}$ 是正交归一的本征态，本征值按 $E_0\le E_1\le\cdots$ 排列。把任意归一化
+态 $\ket{\psi}$ 在这个本征基上展开：$\ket{\psi}=\sum_j c_j\ket{u_j}$，其中
+$\sum_j\abs{c_j}^2=1$。代入期望值：
+\[
+\avg{\psi|H|\psi}
+=\sum_{j,k}\conj{c_j}c_k\braket{u_j}{H}{u_k}
+=\sum_j E_j\abs{c_j}^2
+\ge E_0\sum_j\abs{c_j}^2=E_0.
+\]
+第一步用展开，第二步用本征方程与正交归一性（$\braket{u_j}{H}{u_k}=E_k\delta_{jk}$），
+第三步的关键是\textbf{每一项都用最小的 $E_0$ 代替}——由于 $\abs{c_j}^2\ge0$ 且
+$\sum_j\abs{c_j}^2=1$，加权平均不可能小于最小值。等号要求所有 $E_j>E_0$ 的系数
+$c_j$ 为零，即 $\ket{\psi}$ 只含基态分量。\qedhere
+\end{proof}
+
+这就是经典物理学里已有百年历史的\textbf{变分法}：选一族\textbf{试探波函数}
+$\ket{\psi(\theta)}$（$\theta$ 是参数），在参数空间里最小化能量期望，所得的最小值
+就是 $E_0$ 的一个上界。VQE 做的正是把这件事搬到量子硬件上。
+
+\subsection{VQE 流程}
+
+\textbf{VQE}（Variational Quantum Eigensolver，变分量子本征求解器）由 Peruzzo 等人
+于 2014 年提出，流程如 \cref{fig:ch14-vqe}：
+
+\begin{enumerate}
+  \item \textbf{设计 ansatz}：选一族参数化量子电路 $U(\theta)$，制备试探态
+  $\ket{\psi(\theta)}=U(\theta)\ket{0}^{\ot n}$；
+  \item \textbf{测量期望值}：把 $H$ 写成 Pauli 项之和（见下一小节），在量子设备上逐项
+  测量并加权求和，得到能量 $E(\theta)=\avg{\psi(\theta)|H|\psi(\theta)}$；
+  \item \textbf{经典优化}：把 $E(\theta)$ 交给经典优化器（梯度下降、COBYLA 等），
+  更新参数 $\theta\leftarrow\theta'$；
+  \item \textbf{迭代}：重复 2--3 步直至收敛，输出最小的 $E(\theta^*)$ 与对应的态
+  $\ket{\psi(\theta^*)}$ 作为基态能量与基态的近似。
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=qblue,fill=qbg,rounded corners=2pt,align=center,
+    minimum width=4.6cm,minimum height=0.85cm,font=\small},
+  arrow/.style={-{Stealth[length=2.2mm]},thick,qdeep},
+  qbox/.style={draw=qgreen,fill=qbg2,rounded corners=2pt,align=center,
+    minimum width=4.6cm,minimum height=0.85cm,font=\small}]
+  \node[box] (a) at (0,3.0) {设计参数化电路 $U(\theta)$（ansatz）\\制备 $\ket{\psi(\theta)}=U(\theta)\ket{0}^{\ot n}$};
+  \node[qbox] (b) at (0,1.6) {量子设备：测量各 Pauli 项 $\avg{P_i}$};
+  \node[box] (c) at (0,0.2) {经典求和：$E(\theta)=\sum_i c_i\avg{P_i}$};
+  \node[box] (d) at (0,-1.2) {经典优化器：更新 $\theta$};
+  \node[box] (e) at (0,-2.6) {收敛？否 $\Rightarrow$ 回到测量\\是 $\Rightarrow$ 输出 $E(\theta^*)$ 与基态近似};
+  \draw[arrow] (a) -- (b);
+  \draw[arrow] (b) -- (c);
+  \draw[arrow] (c) -- (d);
+  \draw[arrow] (d) -- (e);
+  \draw[arrow] (d.west) .. controls (-2.4,-1.2) and (-2.4,1.6) .. (b.west)
+    node[midway,left,font=\small]{参数 $\theta$ 回传};
+  \node[font=\small,text=qgray] at (0,4.05) {经典端：只需处理多项式多个参数};
+\end{tikzpicture}
+\caption{VQE 流程：量子设备只负责“按参数制备态并测期望值”，参数更新在经典计算机上
+完成，两侧来回迭代。}
+\label{fig:ch14-vqe}
+\end{figure}
+
+\begin{qmethod}{变分思想：把量子优势压缩到经典优化器能处理的参数里}
+深电路量子算法对噪声太敏感、代价太高；变分思想换了一个问题：\emph{只要求量子设备做
+一件它能做好且噪声可容忍的事}——按参数 $\theta$ 制备一个态，测量若干可观测量，返回
+标量 $E(\theta)$；而“在指数大的希尔伯特空间里搜索最优态”这个困难任务，被压缩成一个
+只有多项式多个参数的经典优化问题。量子端承担经典计算机做不动的\textbf{期望值估计}，
+经典端承担它擅长的\textbf{参数爬山}。这就是把 Rayleigh--Ritz 变分法搬到量子硬件上的
+现代版本——也是本章所有变分算法共同的骨架。
+\end{qmethod}
+
+\subsection{哈密顿量的 Pauli 分解与期望值测量}\label{sec:ch14-pauli}
+
+量子设备测量的是可观测量的\textbf{本征值}（如计算基测量给出 $0/1$），它不能直接
+“测出”任意矩阵 $H$。所以需要先把 $H$ 改写成设备能测的构件之和。回想第 2 章：单比特
+上的四个矩阵 $\{I,\X,\Y,\Z\}$ 构成（$2\times2$）矩阵空间的完备基；推广到 $n$ 比特，
+全部 $4^n$ 个\textbf{Pauli 串}（张量积）
+\[
+P_i\in\{I,\X,\Y,\Z\}^{\ot n}
+\]
+构成 $2^n\times2^n$ 矩阵空间的完备基，且两两满足正交关系
+\begin{equation}
+\Tr(P_iP_j)=2^n\,\delta_{ij},
+\label{eq:ch14-pauli-orth}
+\end{equation}
+（单比特上 $\Tr(AB)=2\delta_{AB}$，张量积后迹相乘即得）。于是任意厄米 $H$ 可以唯一
+展开为
+\begin{equation}
+H=\sum_{i}c_i P_i,\qquad c_i=\frac{\Tr(P_iH)}{2^n}\in\RR,
+\label{eq:ch14-pauli-exp}
+\end{equation}
+系数的推导只有一步：在 \cref{eq:ch14-pauli-exp} 两边左乘 $P_j$ 取迹，用
+\cref{eq:ch14-pauli-orth} 得 $\Tr(P_jH)=\sum_i c_i\Tr(P_jP_i)=2^n c_j$，即得
+\cref{eq:ch14-pauli-exp} 的第二式。
+
+测量方面，第 3 章的规则加上单比特的基变换就足够：要测 Pauli 串 $P_i=\ot_k P_i^{(k)}$
+的期望值，只需对每个比特按分量换基，\emph{在换过基的态上做计算基测量}，把结果
+$\pm1$ 相乘再统计平均。具体换基规则：分量为 $\Z$ 直接测；分量为 $\X$ 先作用 $\Hh$
+（因为 $\Hh\Z\Hh=\X$）；分量为 $\Y$ 先作用 $S$ 再作用 $\Hh$（因为
+$(\Hh S)^{\dagger}\Z(\Hh S)=\Y$，$S$ 是相位门）。于是
+\[
+\avg{P_i}=\Prb(\text{结果 }+1)\times(+1)+\Prb(\text{结果 }-1)\times(-1),
+\]
+再线性组合得 $E(\theta)=\sum_i c_i\avg{P_i}$。$H$ 的项数通常是比特数的多项式，代价
+可控；进一步还能把彼此对易的 Pauli 项打包同测以节省测量次数。
+
+\begin{qexample}{单比特 VQE：$H=\half I+\half\Z$ 的期望值计算}
+考虑单比特哈密顿量 $H=\half I+\half\Z$。(1) 写出 $H$ 的 Pauli 串展开并求基态能量；
+(2) 取 ansatz $\ket{\psi(\theta)}=\Ry{\theta}\ket0$，计算能量期望 $E(\theta)$；
+(3) 说明经典优化器如何找到最优参数，并指出对应的基态。
+\sikao{基态能量直接看本征值即可得到，作为对照；Pauli 展开用 $c_i=\Tr(P_iH)/2$；
+期望值先用代数直接算，再用“测量统计”的语言重新解释一遍，体会 VQE 在真实硬件上的
+执行方式。}
+\jiexi
+(1) 单比特的 Pauli 基是 $\{I,\X,\Y,\Z\}$，由 \cref{eq:ch14-pauli-exp}：
+\begin{align*}
+c_I=\frac{\Tr(H)}{2}=\frac12,\qquad & c_Z=\frac{\Tr(\Z H)}{2}=\frac12,\\
+c_X=\frac{\Tr(\X H)}{2}=0,\qquad & c_Y=\frac{\Tr(\Y H)}{2}=0,
+\end{align*}
+故展开为 $H=\frac12 I+\frac12\Z$。$H$ 作用在 $\ket0$ 上得本征值 $\frac12+\frac12=1$，
+作用在 $\ket1$ 上得 $\frac12-\frac12=0$，因此基态能量 $E_0=0$，基态为 $\ket1$。
+
+(2) ansatz 为
+$\ket{\psi(\theta)}=\Ry{\theta}\ket0=\cos\frac\theta2\ket0+\sin\frac\theta2\ket1$，
+于是
+\[
+\avg{\psi(\theta)|\Z|\psi(\theta)}
+=\cos^2\frac\theta2-\sin^2\frac\theta2=\cos\theta,
+\]
+再按 Pauli 展开线性组合：
+\[
+E(\theta)=\frac12\cdot\avg I+\frac12\cdot\avg\Z=\frac{1+\cos\theta}{2}
+\ge 0=E_0,
+\]
+其中 $\avg I=1$ 平凡（$I$ 的本征值恒为 $1$）。不等式正是 Rayleigh--Ritz 原理
+（\cref{thm:ch14-variational}）。若在真实设备上执行：$\avg\Z$ 的测量无需换基，直接在
+计算基上重复测量，统计测得 $\ket0$、$\ket1$ 的频率 $p_0,p_1$，则
+$\avg\Z=p_0-p_1=\cos\theta$，代入即得 $E(\theta)$。
+
+(3) 经典优化器沿能量下降方向更新参数：例如从 $\theta_0=0$ 出发，此时 $E=1$；
+$E(\theta)=\frac{1+\cos\theta}{2}$ 的梯度指向 $\theta$ 增大的方向，迭代后收敛到
+$\theta^*=\pi$，$E(\pi)=0=E_0$，对应态
+$\ket{\psi(\pi)}=\Ry{\pi}\ket0=\ket1$——正是 $H$ 的基态。
+\pingzhu{这个玩具例子只有一个参数、一个量子比特，经典心算即可完成；它的价值在于把
+VQE 的四步——Pauli 分解、制备 ansatz、测量期望、经典优化——在一个能全程笔算的尺度上
+走通。真实的分子只是把 $I,\Z$ 换成几千个 Pauli 串，流程一字不变。}
+\end{qexample}
+
+\subsection{化学应用：分子的能量}
+
+化学是 VQE 的主战场。分子的电子哈密顿量在“二次量子化”形式下是一堆产生湮灭算符的
+组合，数学结构与“电子在轨道间跳跃、相互作用”一一对应。要把它们交给量子比特，
+需要\textbf{费米子-量子比特变换}：Jordan--Wigner 变换给每个自旋轨道分配一个比特并把
+费米子反对称性编码进 $\Z$ 串，Bravyi--Kitaev 变换则用更少的非局域项换取更省比特的
+编码——这些变换的思想与第 6--8 章“把函数编码成量子电路”一脉相承，细节超出本书范围。
+变换后得到形如 \cref{eq:ch14-pauli-exp} 的哈密顿量，VQE 就能算它的基态能量。
+
+最小的非平凡例子是氢分子 $\mathrm H_2$：两个原子核加两个电子，在最小基组下约化为一
+个 $2\sim4$ 比特的问题。据公开报道，2016--2017 年间 Google 与 IBM 团队先后在当时的
+小规模超导芯片上用 VQE 计算了 $\mathrm H_2$、$\mathrm{LiH}$、$\mathrm{BeH}_2$ 等小分子
+的基态能量，与精确值相差在“化学精度”（约 $1.6\times10^{-3}$ 哈特里，即约 $0.043$
+电子伏，对应 $1$ 千卡/摩尔的能量分辨）量级。这被普遍视为“用真实量子硬件解决了一个
+真实的化学问题”的起点。
+
+\subsection{为什么 VQE 适合 NISQ 时代}
+
+\textbf{NISQ}（Noisy Intermediate-Scale Quantum，含噪中等规模量子）时代指当下：几十到
+上千个物理比特、没有完整纠错、操作带噪声。VQE 恰好有三个适应性：其一，\textbf{电路浅}
+——ansatz 按硬件连通性量身定做，深度远小于 Shor 算法所需的容错电路；其二，
+\textbf{抗噪}——变分循环会“自动地”把参数调到能部分抵消系统性噪声的位置，噪声引起的
+偏差被优化过程吸收一部分（这是 2017 年实验与后续研究的共识）；其三，\textbf{无需完整
+纠错}——每个测量只要求“统计意义上的正确”。当然必须诚实地说：随比特数增大，VQE 面临
+\textbf{贫瘠高原}（barren plateau，参数空间中梯度指数消失导致优化停滞）与测量次数
+爆炸等严峻挑战，能否扩展到有实际价值的分子仍是开放问题——这也是下一节 QAOA 与 VQE
+共享的处境。
+
+\section{QAOA：组合优化问题的量子近似算法}\label{sec:ch14-qaoa}
+
+\subsection{MaxCut 问题}
+
+图论中的\textbf{最大割}（MaxCut）问题来自一个直观场景：把社交网络的用户分成两个
+阵营，让“跨阵营的朋友关系”尽量多。形式化地，给定图 $G=(V,E)$，把顶点集分成两部分
+$S$ 与 $V\setminus S$，被割断的边（两端分属两部分的边）的数目称为\textbf{割值}；求割值
+最大的划分就是 MaxCut 问题。它是 Karp 证明的第一批 \textbf{NP 难}问题之一——经典
+计算机上（在“$\mathsf P\neq\mathsf{NP}$”的假设下）没有多项式时间的精确算法。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.1,
+  vtx/.style={circle,draw=qdeep,fill=qbg,inner sep=2.5pt,font=\small},
+  vtxb/.style={circle,draw=qdeep,fill=qgreen!40,inner sep=2.5pt,font=\small}]
+  \node[vtx] (1) at (90:1.7) {$1$};
+  \node[vtxb] (2) at (210:1.7) {$2$};
+  \node[vtxb] (3) at (330:1.7) {$3$};
+  \draw[thick,qblue] (1) -- (2) node[midway,left,font=\small] {割断};
+  \draw[thick,qblue] (1) -- (3) node[midway,right,font=\small] {割断};
+  \draw[thick,dashed,qgray] (2) -- (3) node[midway,below,font=\small] {未割断};
+\end{tikzpicture}
+\caption{三角形图的 MaxCut：顶点 $1$ 单独成一组（浅蓝），顶点 $2,3$ 成另一组（浅绿），
+两条实线边被割断，割值为 $2$，已达最优。}
+\label{fig:ch14-maxcut}
+\end{figure}
+
+用数学写下来：给每个顶点 $i$ 赋一个“阵营标签” $x_i\in\{+1,-1\}$，则边 $(i,j)$ 被割断
+当且仅当 $x_i x_j=-1$。注意到 $\frac12(1-x_ix_j)$ 在被割断时为 $1$、未割断时为 $0$，
+因此割值函数为
+\begin{equation}
+C(x)=\sum_{(i,j)\in E}\frac{1-x_ix_j}{2},\qquad x_i\in\{\pm1\}.
+\label{eq:ch14-maxcut-func}
+\end{equation}
+MaxCut 就是求 $\max_x C(x)$。
+
+\subsection{从割值函数到 Cost Hamiltonian}
+
+QAOA 的第一步是把经典优化目标“量子化”。诀窍只有一步：\emph{把标签 $x_i\in\{\pm1\}$
+提升为第 $i$ 个比特上的泡利算符 $\Z_i$}。由于 $\Z_i$ 的本征值为 $\pm1$，且
+\[
+\Z_i\Z_j\ket{z_1\cdots z_n}=(-1)^{z_i+z_j}\ket{z_1\cdots z_n},
+\]
+在计算基态 $\ket{z}$ 上，$\Z_i$ 的“取值”正是 $(-1)^{z_i}$——恰好对应标签
+$x_i=(-1)^{z_i}$。于是定义
+\begin{equation}
+C=\sum_{(i,j)\in E}\frac{I-\Z_i\Z_j}{2},
+\label{eq:ch14-cost}
+\end{equation}
+称为\textbf{Cost Hamiltonian}（成本哈密顿量）。把 \cref{eq:ch14-maxcut-func} 与
+\cref{eq:ch14-cost} 对照，立即得到：
+\[
+C\ket{z}=C(x)\ket{z},\qquad x_i=(-1)^{z_i},
+\]
+即 $C$ 在计算基下是对角矩阵，\emph{每个比特串 $z$ 都是 $C$ 的本征态，本征值恰好是该
+比特串对应的割值}。于是求 MaxCut 等价于求 $C$ 的最大本征值，最优割对应最高能量态。
+
+\subsection{一层 QAOA 电路}
+
+\textbf{QAOA}（Quantum Approximate Optimization Algorithm，量子近似优化算法）由
+Farhi、Goldstone 与 Gutmann 于 2014 年提出。从初态 $\ket{s}=\ket{+}^{\ot n}=
+\Hh^{\ot n}\ket0^{\ot n}$ 出发——它是所有 $2^n$ 个比特串的均匀叠加，也就是“所有割的
+等权叠加”。然后交替施加两类演化：
+
+\begin{enumerate}
+  \item \textbf{成本演化} $U_C(\gamma)=\e^{-\im\gamma C}$：由于 $C$ 对角，
+  $U_C(\gamma)\ket{z}=\e^{-\im\gamma C(z)}\ket{z}$——它给每个比特串按“割值”打上相位，
+  让好的割与坏的割开始“不同步”；
+  \item \textbf{混合演化} $U_B(\beta)=\e^{-\im\beta B}$，其中 $B=\sum_{i=1}^n\X_i$：
+  因为 $U_B(\beta)=\prod_i\e^{-\im\beta\X_i}=\prod_i\Rx{2\beta}$，它在每个比特上做
+  $x$ 轴旋转，让振幅在“阵营之间流动”，也就是让叠加中的不同割互相干涉。
+\end{enumerate}
+
+一层（$p=1$）QAOA 的电路如 \cref{fig:ch14-qaoa-circuit}，末态为
+\begin{equation}
+\ket{\psi(\gamma,\beta)}=\e^{-\im\beta B}\e^{-\im\gamma C}\ket{s},
+\label{eq:ch14-qaoa-state}
+\end{equation}
+测量它在 $C$ 中的期望
+\begin{equation}
+F(\gamma,\beta)=\avg{\psi(\gamma,\beta)|C|\psi(\gamma,\beta)},
+\label{eq:ch14-qaoa-F}
+\end{equation}
+再用经典优化器在 $(\gamma,\beta)$ 平面上最大化 $F$。优化结束后，多次测量末态得到若干
+比特串，取割值最大的一个作为答案。概括成一句话：\emph{成本演化给“好割”标价，混合
+演化让标价信息通过干涉显现出来，经典优化器负责给两者调参}。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{0}} & \gate{\Hh} & \gate[2]{\e^{\im\gamma\Z_1\Z_2/2}} & \gate[2]{\e^{\im\gamma\Z_1\Z_3/2}} & \qw & \gate{\Rx{2\beta}} & \meter{} \\
+\lstick{\ket{0}} & \gate{\Hh} & \qw & \qw & \gate[2]{\e^{\im\gamma\Z_2\Z_3/2}} & \gate{\Rx{2\beta}} & \meter{} \\
+\lstick{\ket{0}} & \gate{\Hh} & \qw & \qw & \qw & \gate{\Rx{2\beta}} & \meter{}
+\end{quantikz}
+\caption{三角形图的一层 QAOA 电路：$\Hh^{\ot3}$ 制备均匀叠加；三个两比特对角门（略去
+全局相位后，$U_C(\gamma)=\prod_{(i,j)}\e^{\im\gamma\Z_i\Z_j/2}$）实现成本演化；
+$\Rx{2\beta}=\e^{-\im\beta\X}$ 实现混合演化；最后做计算基测量。}
+\label{fig:ch14-qaoa-circuit}
+\end{figure}
+
+\subsection{组合优化的应用}
+
+除了 MaxCut，QAOA 的框架可以移植到一大类\textbf{组合优化}问题：图的着色与顶点覆盖、
+\textbf{调度问题}（把任务排给机器使完成时间最短）、\textbf{旅行商问题}（TSP，找最短
+回路）、金融中的\textbf{组合投资}（在风险约束下挑资产组合）等——它们的共同点是“给
+每个二元决策配一个 $\Z_i$，把目标函数写成 $\Z_i\Z_j$ 项的和”。但必须诚实：目前
+QAOA 相对经典启发式算法的\textbf{严格优势尚未被证明}，在小图上的表现可与经典算法
+相当，能否在大规模实例上取胜是活跃的研究课题。下一小节的例题将展示一层 QAOA 在最小
+的非平凡图上能精确算到什么程度。
+
+\begin{qexample}{MaxCut 三角形图：一层 QAOA 期望值的完整计算}
+对三角形图（\cref{fig:ch14-maxcut}），完成以下计算：(1) 写出 Cost Hamiltonian $C$ 并
+列出八个比特串的割值；(2) 推导一层 QAOA 的期望值
+$F(\gamma,\beta)$ 的闭式表达式；(3) 数值优化给出最优参数与最优期望，并与最优割值
+$C_{\max}=2$ 比较。
+\sikao{先利用“$C$ 与 $\e^{-\im\gamma C}$ 对易”把 $\gamma$ 的影响收进态
+$\ket{s_\gamma}=\e^{-\im\gamma C}\ket s$，再把 $C$ 的每个边项在 $X$ 旋转下展开，最后
+只需算三个小期望值 $\avg{\Z_i\Z_j}$、$\avg{\Z_i\Y_j}$、$\avg{\Y_i\Y_j}$——它们都可以
+化为八个比特串上的有限求和。}
+\jiexi
+\textbf{(1) Cost Hamiltonian 与割值。}由 \cref{eq:ch14-cost}，
+\[
+C=\frac{I-\Z_1\Z_2}{2}+\frac{I-\Z_1\Z_3}{2}+\frac{I-\Z_2\Z_3}{2}
+=\frac32 I-\frac12\bigl(\Z_1\Z_2+\Z_1\Z_3+\Z_2\Z_3\bigr).
+\]
+按 $x_i=(-1)^{z_i}$ 计算割值：
+\begin{center}
+\begin{tabular}{@{}ccccccccc@{}}
+\toprule
+$z$ & 000 & 001 & 010 & 011 & 100 & 101 & 110 & 111 \\
+\midrule
+$C(z)$ & $0$ & $2$ & $2$ & $2$ & $2$ & $2$ & $2$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+最大割值 $C_{\max}=2$，最优比特串是除 $000,111$ 外的六个（即“单个顶点一组”的三种
+划分各对应两个串）。
+
+\textbf{(2) 期望值的闭式推导。}第 1 步，$\e^{-\im\gamma C}$ 与 $C$ 对易，故
+\cref{eq:ch14-qaoa-F} 化简为
+\[
+F(\gamma,\beta)=\avg{s_\gamma|\e^{\im\beta B}C\e^{-\im\beta B}|s_\gamma},\qquad
+\ket{s_\gamma}=\e^{-\im\gamma C}\ket s,
+\]
+即 $\gamma$ 只通过 $\ket{s_\gamma}$ 起作用。第 2 步，把 $C$ 中的每个边项在混合演化下
+展开。用 $\X\Z=\im\Y$、$\Z\X=-\im\Y$ 逐项展开 $\e^{\im\beta\X}=(cI+\im s\X)$（记
+$c=\cos2\beta$、$s=\sin2\beta$）得旋转公式
+\[
+\e^{\im\beta\X}\Z\e^{-\im\beta\X}=c\Z+s\Y,
+\]
+于是
+\[
+\e^{\im\beta B}\Z_i\Z_j\e^{-\im\beta B}
+=(c\Z_i+s\Y_i)(c\Z_j+s\Y_j)
+=c^2\Z_i\Z_j+cs(\Z_i\Y_j+\Y_i\Z_j)+s^2\Y_i\Y_j.
+\]
+第 3 步，计算三个期望值。$\ket{s_\gamma}=\frac{1}{\sqrt8}\sum_z
+\e^{-\im\gamma C(z)}\ket{z}$，逐项得：
+\[
+\avg{\Z_1\Z_2}=\frac18\sum_z(-1)^{z_1+z_2}=0.
+\]
+对 $\avg{\Z_1\Y_2}$：由于 $\Y_2$ 翻转第二比特，记 $\tilde z_2$ 为翻转 $z$ 第二比特后
+的串，则 $\bra{z}\Z_1\Y_2\ket{\tilde z_2}=-\im(-1)^{z_1+z_2}$，故
+\begin{align*}
+\avg{\Z_1\Y_2}
+&=-\frac{\im}{8}\sum_z(-1)^{z_1+z_2}\,\e^{\im\gamma\,[C(z)-C(\tilde z_2)]}\\
+&=-\frac{\im}{8}\Bigl[\underbrace{\e^{-2\im\gamma}+\e^{-2\im\gamma}}_{z=000,111}
++\underbrace{1+1}_{z=001,110}
+-\underbrace{\e^{2\im\gamma}+\e^{2\im\gamma}}_{z=010,101}
+-\underbrace{1+1}_{z=100,011}\Bigr]\\
+&=-\frac{\im}{8}\bigl(2\e^{-2\im\gamma}-2\e^{2\im\gamma}\bigr)
+=-\frac{\im}{8}(-4\im\sin2\gamma)=-\frac12\sin2\gamma.
+\end{align*}
+（每项的指数来自 $C(z)-C(\tilde z_2)$：如 $z=000$ 时 $\tilde z_2=010$，$C(000)-C(010)
+=-2$；$z=010$ 时 $\tilde z_2=000$，差为 $+2$；其余翻转不改变割值。）对称地
+$\avg{\Y_1\Z_2}=-\frac12\sin2\gamma$。对 $\avg{\Y_1\Y_2}$：$\Y_1\Y_2$ 同时翻转前两个
+比特（记 $\bar z_{12}$），$\bra{z}\Y_1\Y_2\ket{\bar z_{12}}=-(-1)^{z_1+z_2}$，
+\begin{align*}
+\avg{\Y_1\Y_2}
+&=-\frac18\sum_z(-1)^{z_1+z_2}\,\e^{\im\gamma\,[C(z)-C(\bar z_{12})]}\\
+&=-\frac18\Bigl[\underbrace{\e^{-2\im\gamma}+\e^{-2\im\gamma}}_{z=000,111}
++\underbrace{\e^{2\im\gamma}+\e^{2\im\gamma}}_{z=001,110}
+-\underbrace{1+1+1+1}_{z=010,101,100,011}\Bigr]\\
+&=-\frac18\bigl(2\e^{-2\im\gamma}+2\e^{2\im\gamma}-4\bigr)
+=-\frac18\bigl(4\cos2\gamma-4\bigr)=\sin^2\gamma.
+\end{align*}
+第 4 步，回代。对三条边求和（三个边的贡献相同）：
+\[
+F=\frac32-\frac12\cdot3\cdot\Bigl[cs\cdot\bigl(-\sin2\gamma\bigr)+s^2\sin^2\gamma\Bigr],
+\]
+代入 $c=\cos2\beta$、$s=\sin2\beta$ 并化简：
+\begin{equation}
+F(\gamma,\beta)=\frac32+\frac34\sin4\beta\,\sin2\gamma-\frac32\sin^22\beta\,\sin^2\gamma.
+\label{eq:ch14-triangle-F}
+\end{equation}
+\textbf{(3) 优化。}在 $[0,\frac\pi2]^2$ 上做数值网格优化，最大值出现在
+$(\gamma^*,\beta^*)\approx(0.6158,0.3079)$ 处，$F^*\approx1.9999997$，与
+$C_{\max}=2$ 的近似比约 $0.9999999$——\emph{一层 QAOA 几乎完美地解出三角形 MaxCut}。
+（固定 $\gamma=\frac\pi4$ 的子优化也可手算：$F=\frac32+\frac34\sin4\beta-
+\frac34\sin^22\beta$，令导数为零得 $\tan4\beta=2$，即 $\beta=\frac14\arctan2\approx
+0.2768$，$F\approx1.9635$，近似比约 $98.2\%$。）
+\pingzhu{回看 \cref{eq:ch14-triangle-F}：$\gamma=0$ 时 $F=\frac32$，正是“随机割”的
+期望值（三条边各以一半概率被割断）；$\gamma$ 增大，相位把好割“挑选”出来，$\beta$
+控制挑选的力度。$p$ 层 QAOA 交替 $p$ 轮，$p\to\infty$ 时原则上逼近最优割；层数越多
+表达力越强，但经典优化也越困难。}
+\end{qexample}
+
+\section{量子机器学习简介}\label{sec:ch14-qml}
+
+\subsection{变分量子分类器}
+
+机器学习的核心任务之一是\textbf{分类}：给定数据点 $x$（如一张图片的像素向量）与
+标签 $y$（如“猫/狗”），学一个函数 $f(x)$ 预测标签。\textbf{变分量子分类器}把 VQE 的
+骨架原样搬过来：先设计一个\textbf{编码电路} $U_{\mathrm{enc}}(x)$ 把经典数据 $x$ 编码
+进量子态 $\ket{\varphi(x)}=U_{\mathrm{enc}}(x)\ket0$；再接入参数化电路 $W(\theta)$；
+最后测量某个比特的 $\Z$，得到输出
+\[
+f(x;\theta)=\avg{\varphi(x)|W(\theta)^{\dagger}\Z W(\theta)|\varphi(x)}\in[-1,1],
+\]
+按 $f$ 的符号（或与阈值的比较）给出预测。训练过程与神经网络如出一辙：定义损失函数
+（如 $\sum_i(f(x_i;\theta)-y_i)^2$），用经典优化器更新 $\theta$。直觉上，编码电路把
+数据“展开”到指数大的希尔伯特空间，参数电路在这个空间里寻找好的分界，量子干涉则
+提供经典核方法所没有的相关模式。
+
+\subsection{量子核方法}
+
+与分类器并行的另一条思路是\textbf{量子核}：把数据 $x$ 编码成态 $\ket{\varphi(x)}$，
+定义核函数
+\[
+K(x,x')=\abs{\braket{\varphi(x)}{\varphi(x')}}^2,
+\]
+再把它交给经典的\textbf{支持向量机}（SVM）。核方法的数学保证：只要 $K$ 是合法核，
+SVM 就能在特征空间里找到最优分界面，而无需显式写下特征空间。量子核的希望在于：
+某些编码下 $K(x,x')$ 的计算对经典计算机困难、对量子设备容易（“测一次重叠度”即可），
+此时量子核可能提供经典核达不到的表达力。这条路线仍有争议——已有研究表明许多“量子
+特征映射”可以被经典算法模拟——但它是目前量子机器学习中最有理论框架支撑的方向之一。
+
+\subsection{HHL：一句话版}
+
+\textbf{HHL 算法}（Harrow--Hassidim--Lloyd，2009）回答“量子计算机解线性方程组有多
+快”：对稀疏、良态的 $N\times N$ 线性方程组 $Ax=b$，HHL 在 $\bigO{\log N\cdot s^2
+\kappa^2/\varepsilon}$ 的时间内把解 $x$ 制备成量子态（$s$ 为稀疏度，$\kappa$ 为条件
+数）——相对经典算法的 $\bigO{N}$ 起步是指数加速。但必须加上两个“但是”：解的\textbf{
+输出形式是量子态}（只能采样读取，不能高效读出全部 $N$ 个分量），且 $b$ 的制备本身
+可能昂贵。因此 HHL 的价值在于“把解作为后续量子算法的中间输入”的场景，而非取代经典
+求解器。
+
+\subsection{当前局限：诚实的说明}
+
+量子机器学习目前处在“有想法、无确证优势”的阶段，至少有三道坎。其一，\textbf{编码
+瓶颈}：把经典数据加载进量子态（数据读入）本身需要与数据量成正比的操作，许多理论
+加速在算总账时被这一步抵消。其二，\textbf{优势难证}：目前没有证据表明“无结构”的
+经典数据在量子特征空间中能被更高效地处理；若干曾被寄予厚望的量子算法已被
+“去量子化”（找到效果相近的经典算法）。其三，\textbf{噪声}：NISQ 设备上的分类器与
+核方法都受噪声与贫瘠高原困扰，训练未必收敛。诚实的定位是：\emph{量子机器学习是
+激动人心的开放前沿，但今天它更接近“探索量子优势的试验田”，而非“马上能用的工具”}。
+
+\section{应用全景与展望}\label{sec:ch14-outlook}
+
+\subsection{应用领域汇总}
+
+把前几章与本篇讨论过的应用汇总如 \cref{tab:ch14-apps}。一个总体的规律：\emph{越是
+“物理出身”的问题（模拟、化学），量子优势的证据越硬；越是“数据出身”的问题（优化、
+学习），证据越弱、越需要谨慎}。
+
+\begin{table}[htbp]
+\centering
+\caption{量子计算应用领域汇总（“优势状态”指理论证明或实验证据的强弱）}
+\label{tab:ch14-apps}
+\begin{tabular}{@{}p{2.5cm}p{3.6cm}p{3.9cm}p{3.2cm}@{}}
+\toprule
+领域 & 代表算法/协议 & 量子优势状态 & 成熟度 \\
+\midrule
+密码学与安全通信 & BB84/E91 量子密钥分发（第 13 章） & 信息论安全，原理已证明 & 城域网络与星地链路商用/试验部署 \\
+密码分析 & Shor 算法（第 8 章） & 指数加速（理论） & 需大规模容错量子计算机 \\
+化学 & VQE、量子相位估计 & 预期指数加速 & 小分子原理演示（$\mathrm H_2$ 等） \\
+凝聚态与材料 & 哈密顿量模拟（Trotter 分解等） & 预期指数加速 & 小规模演示 \\
+金融 & 蒙特卡洛振幅估计、组合优化 & 二次加速（理论） & 探索阶段 \\
+组合优化 & QAOA & 启发式，严格优势未证 & 实验探索 \\
+机器学习 & 变分分类器、量子核、HHL & 无确证优势 & 早期研究 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{NISQ 时代与容错量子计算时代}
+
+应用的前景取决于硬件走到哪一步，两代目标的对比如 \cref{tab:ch14-roadmap}。
+\textbf{当下}是 NISQ 时代：主打“量子+经典”混合的变分算法与带错误缓解的模拟；
+\textbf{目标}是容错量子计算时代：用表面码等纠错方案把上百万物理比特组织成数千个
+“逻辑比特”，每个逻辑比特的错误率被压到任意小，届时 Shor、量子相位估计等算法才真正
+兑现。两代之间并没有一道悬崖，而是渐进的接力：每一代 NISQ 演示都为下一代提供噪声
+模型、控制技术与软件栈。
+
+\begin{table}[htbp]
+\centering
+\caption{NISQ 时代与容错量子计算时代的对比}
+\label{tab:ch14-roadmap}
+\begin{tabular}{@{}p{2.9cm}p{5.6cm}p{5.6cm}@{}}
+\toprule
+维度 & NISQ 时代（当下） & 容错量子计算时代（目标） \\
+\midrule
+比特规模 & 数十至上千物理比特 & 百万级物理比特、数千逻辑比特 \\
+纠错 & 无完整纠错，配合错误缓解 & 表面码等方案完全容错 \\
+代表算法 & VQE、QAOA、浅层模拟 & Shor、量子相位估计、QSVT \\
+主要瓶颈 & 噪声、退相干、贫瘠高原 & 物理比特开销与门保真度 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{主要进展简述}
+
+据公开报道，近年来重要进展包括（罗列事实，不作评价）：2016 年中国发射量子科学实验
+卫星“墨子号”，2017 年“京沪干线”投入试验运行，并完成星地量子密钥分发与跨洲
+（北京—维也纳）密钥中继实验；2019 年 Google 团队在 53 比特超导芯片“悬铃木”
+（Sycamore）上完成随机线路采样实验，宣称实现“量子计算优越性”；2020--2021 年中国
+团队的光量子计算原型机“九章”（76 光子高斯玻色采样）与超导量子计算原型机“祖冲之号”
+（66 比特）相继宣布完成同类性质的任务；2023 年 IBM 发布 1121 比特芯片 Condor，
+Google 等团队报道了表面码纠错的逻辑比特实验；2024 年 Google 的 105 比特芯片 Willow
+宣称实现“低于阈值”的纠错。国际竞争与合作并存的格局下，一个共识正在形成：
+\emph{量子计算的“有用时刻”更可能先出现在量子模拟与量子化学领域，其次才是密码分析
+与优化}。
+
+\begin{qsummary}
+\begin{itemize}
+  \item Feynman 论点：经典模拟 $n$ 量子比特系统需储存 $2^n$ 个概率幅，量子系统模拟
+  量子系统是天然的；演化由 $\ket{\psi(t)}=\e^{-\im Ht}\ket{\psi(0)}$ 给出。
+  \item Trotter 公式 $\e^{-\im(A+B)t}\approx(\e^{-\im At/n}\e^{-\im Bt/n})^n$ 的一阶
+  误差为每段 $[B,A]t^2/(2n^2)$、总计 $\bigO{t^2/n}$，$[A,B]=0$ 时精确。
+  \item Rayleigh--Ritz 原理：$\avg{\psi|H|\psi}\ge E_0$，证明核心是谱分解后
+  $\sum_j E_j\abs{c_j}^2\ge E_0\sum_j\abs{c_j}^2$；VQE 用参数化 ansatz 加经典优化器
+  逼近基态。
+  \item 任意哈密顿量可展开为 Pauli 串之和 $H=\sum_i c_iP_i$，$c_i=\Tr(P_iH)/2^n$；
+  各 $\avg{P_i}$ 通过换基后的计算基测量获得。
+  \item MaxCut 的 Cost Hamiltonian $C=\sum_{(i,j)}(I-\Z_i\Z_j)/2$ 以割值为本征值；
+  一层 QAOA 交替施加成本相位 $\e^{-\im\gamma C}$ 与混合旋转 $\e^{-\im\beta B}$；
+  三角形图一层 QAOA 的期望值闭式为 $F=\frac32+\frac34\sin4\beta\sin2\gamma-
+  \frac32\sin^22\beta\sin^2\gamma$，最优值 $\approx2$ 几乎达到最大割。
+  \item 量子机器学习（变分分类器、量子核、HHL）想法丰富但优势未确证，编码瓶颈与
+  去量子化是主要障碍；应用版图中模拟与化学优势证据最硬，优化与学习尚需谨慎。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em]
+\paragraph*{基础题}
+\item 用泰勒展开验证：当 $[A,B]=0$ 时 $\e^{-\im At/n}\e^{-\im Bt/n}=
+\e^{-\im(A+B)t/n}$ 对一切 $t,n$ 精确成立（提示：此时两个指数可交换，展开相乘即得）。
+\item 对 $H=\X$、ansatz 为 $\ket{\psi(\theta)}=\Ry{\theta}\ket0$，计算
+$E(\theta)=\avg{\psi(\theta)|\X|\psi(\theta)}$，求最小值点 $\theta^*$ 与最小值，并
+指出对应的基态（提示：$2\cos\frac\theta2\sin\frac\theta2=\sin\theta$；答案：
+$E(\theta)=\sin\theta$，最小值为 $-1$，$\theta^*=\frac{3\pi}{2}$，基态为 $\ket{-}$）。
+\item 补齐 Rayleigh--Ritz 证明中“等号条件”的论证：若 $\avg{\psi|H|\psi}=E_0$，说明
+为什么所有 $E_j>E_0$ 的展开系数必须为零（提示：若有某个 $c_j\neq0$，则
+$\avg H-E_0=\sum_j(E_j-E_0)\abs{c_j}^2>0$，矛盾）。
+\paragraph*{进阶题}
+\item 两比特哈密顿量 $H=\X\ot\X+\Z\ot\Z$。(1) 用 $\Tr(P_iH)/4$ 求出 $H$ 的 Pauli 串
+展开系数并验证展开式；(2) 写出测量 $\avg{\X\ot\X}$ 与 $\avg{\Z\ot\Z}$ 各需要怎样的
+单比特基变换（提示：每个比特各自作用 $\Hh$ 或不作用，再各自做计算基测量）。
+\item 对 \cref{fig:ch14-maxcut} 的三角形图，验证 \cref{eq:ch14-maxcut-func}：
+分别取 $x=(1,1,1)$、$x=(1,-1,-1)$ 计算 $C(x)$，并与割值核对；再验证
+$\Z_1\Z_2\ket{101}=-\ket{101}$。
+\item 用 \cref{eq:ch14-triangle-F} 计算 $F(0,\beta)$ 与 $F(\gamma,0)$，解释为什么
+结果都是随机割的期望 $\frac32$；再计算 $F(\frac\pi4,\frac\pi8)$ 并与最优值 $2$
+比较。
+\paragraph*{挑战题}
+\item 推导单比特旋转公式 $\e^{\im\beta\X}\Z\e^{-\im\beta\X}=\cos2\beta\,\Z+
+\sin2\beta\,\Y$（提示：展开 $\e^{\im\beta\X}=\cos\beta\,I+\im\sin\beta\,\X$，并用
+$\X\Z=\im\Y$、$\Z\X=-\im\Y$）。
+\item （思考题）为什么“把经典数据读入量子态”是量子机器学习的一个瓶颈？设想你要把
+$N$ 维向量 $x$ 编码成 $\ket{\varphi(x)}$，至少需要多少次受控旋转？结合 HHL 的输出
+形式，讨论为什么 HHL 不能高效地“读出”整个解向量 $x$（提示：测量一次只能得到一个
+样本）。
+\end{enumerate}

@@ -1,0 +1,845 @@
+% ======================================================================
+% 第 10 章 密度矩阵与混合态：不确定性的统一语言
+% ======================================================================
+\chapter{密度矩阵与混合态：不确定性的统一语言}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 说出引入密度矩阵的三种不确定性来源，并写出系综的定义
+        $\rho=\sum_{i}p_{i}\proj{\psi_{i}}$；
+  \item 掌握密度矩阵的判定条件（Hermitian、半正定、$\Tr\rho=1$）与纯度判据
+        $\Tr\rho^{2}\le1$（等号当且仅当纯态），并会做布洛赫球表示
+        $\rho=\tfrac12(\Id+\bm r\cdot\bm\sigma)$；
+  \item 用 $\Prb(m)=\Tr(P_m\rho)$ 计算测量概率、给出测量后状态，并写出酉演化
+        $\rho\to U\rho U^{\dagger}$；
+  \item 定义部分迹并用分块规则计算贝尔态的约化密度矩阵，理解“纠缠态的局部描述是
+        最大混合态”，会用约化密度矩阵判断纯态是否纠缠；
+  \item 理解量子信道的 Kraus 表示 $\rho\to\sum_{i}K_i\rho K_i^{\dagger}$ 与
+        $\sum_i K_i^{\dagger}K_i=\Id$ 的由来，会计算比特翻转、退极化、振幅阻尼三个
+        信道；
+  \item 掌握保真度定义 $F(\rho,\sigma)=\bigl(\Tr\sqrt{\sqrt\rho\,\sigma\sqrt\rho}
+        \bigr)^{2}$ 与纯态情形 $F=\abs{\braket{\psi}{\phi}}^{2}$ 的推导，了解其在
+        状态层析中的应用。
+\end{itemize}
+\end{goals}
+
+前 9 章里，量子态一律写成向量 $\ket{\psi}$，演化一律是 $U\ket{\psi}$，测量概率由
+Born 规则 $\Prb(m)=\avg{\proj{m}}$ 给出。这套“纯态语言”足够漂亮，却回答不了一个
+非常实际的问题：\emph{当我们并不完全知道系统处于哪个纯态时，该怎么描述它}？比如
+实验室的光源一半时间发出水平偏振光子、一半时间发出 $45^{\circ}$ 偏振光子；比如
+纠缠对中的一个比特单独拿出来，用第 4 章的语言竟然\emph{没有}任何纯态能描述它。
+本章引入的\textbf{密度矩阵}（density matrix，也称密度算符）把“量子叠加”与“经典
+无知”两种不确定性装进同一个数学对象里，是后续量子纠错、退相干、量子噪声各章的
+基础语言。我们先看它要解决的三类问题，再逐一建立它的性质。
+
+\section{为什么要密度矩阵}
+
+\subsection{三种不确定性来源}
+
+用向量 $\ket{\psi}$ 描述量子态，隐含了一个假设：\emph{我们知道系统处于哪个态}。
+现实中这个假设经常不成立，至少有三种典型来源。
+
+\begin{enumerate}
+\item \textbf{系综制备的不确定性（经典无知）}。制备装置本身是“随机”的：它以概率
+$p_{i}$ 制备纯态 $\ket{\psi_{i}}$。例如一个光源，一半时间发出水平偏振光子
+$\ket{0}$，一半时间发出 $45^{\circ}$ 偏振光子 $\ket{+}$。我们拿到一个光子，知道
+它\emph{要么}是 $\ket{0}$\emph{要么}是 $\ket{+}$，却不知道是哪一个——这种不确定性
+来自制备过程，与量子叠加无关，是纯粹的经典随机。
+\item \textbf{纠缠子系统的内在不确定性}。第 4 章讲过，贝尔态
+$\ket{\Phi^{+}}=(\ket{00}+\ket{11})/\sqrt2$ 中，单独看第一个比特：测量 $\Z$ 得
+$0$ 或 $1$ 各半，测量任何方向也完全随机。可以证明\emph{不存在任何单比特纯态}
+$\ket{\phi}$ 能重现这个比特的全部统计（\cref{sec:ch10-reduced}）。也就是说，
+纠缠复合系统的局部，本质上就不是纯态。
+\item \textbf{信息丢失}。系统 $\mathcal{S}$ 与外界环境 $\mathcal{E}$ 耦合后，若我们只能访问
+$\mathcal{S}$ 而无法（或不愿）读取环境，就必须把环境的自由度“平均掉”。这个过程数学上
+叫\textbf{部分迹}，结果一般不再是纯态。量子比特在真实硬件中的退相干、耗散，源头
+都在这里（\cref{sec:ch10-channel}）。
+\end{enumerate}
+
+三类来源对应同一件事：\emph{我们对系统的描述不再是一个确定的向量，而是一张
+“状态清单 + 概率权重”的表}。量子力学的语言把这个表打包成一个算符。
+
+\subsection{密度矩阵的定义}
+
+\begin{definition}[密度矩阵]
+设量子系统以概率 $p_{i}$ 处于纯态 $\ket{\psi_{i}}$，其中 $p_{i}\ge0$ 且
+$\sum_{i}p_{i}=1$，则称集合 $\{p_{i},\ket{\psi_{i}}\}$ 为一个\textbf{系综}
+（ensemble），其\textbf{密度矩阵}（或密度算符）定义为
+\[
+\rho=\sum_{i}p_{i}\proj{\psi_{i}}.
+\label{eq:ch10-def-rho}
+\]
+特别地，若系统\emph{确定}地处于纯态 $\ket{\psi}$（即 $p=1$），则
+$\rho=\proj{\psi}$，称 $\rho$ 为\textbf{纯态}；不能写成单个投影的密度矩阵称为
+\textbf{混合态}。
+\end{definition}
+
+\begin{qexample}{从系综写出密度矩阵}
+一个光源以概率 $1/2$ 发出 $\ket{0}$、以概率 $1/2$ 发出 $\ket{+}$。写出其密度矩阵；
+另一个光源以概率 $1/2$ 发出 $\ket{0}$、以概率 $1/2$ 发出 $\ket{1}$。比较两个矩阵。
+\sikao{直接代入式 \eqref{eq:ch10-def-rho}，把外积写成 $2\times2$ 矩阵：
+$\proj{0}=\pmat{1&0\\0&0}$、$\proj{1}=\pmat{0&0\\0&1}$、
+$\proj{+}=\frac12\pmat{1&1\\1&1}$。}
+\jiexi 第一个光源：
+\[
+\rho_{1}=\frac12\proj{0}+\frac12\proj{+}
+=\frac12\pmat{1&0\\0&0}+\frac14\pmat{1&1\\1&1}
+=\pmat{3/4&1/4\\1/4&1/4}.
+\]
+第二个光源：
+\[
+\rho_{2}=\frac12\proj{0}+\frac12\proj{1}
+=\pmat{1/2&0\\0&1/2}=\frac{\Id}{2}.
+\]
+$\rho_{2}$ 叫\textbf{最大混合态}：任何方向测量都完全随机。
+\pingzhu{注意 $\rho_{1}$ 与 $\rho_{2}$ 都来自“各半”的系综，但 $\rho_{1}$ 的非对角
+元不为零——$\ket{0}$ 与 $\ket{+}$ 之间有重叠 $\braket{0}{+}=1/\sqrt2$，说明
+\textbf{同一系综里的成员不必正交}。密度矩阵的每一项都保留着这种“干涉残余”。
+还请注意一个即将反复出现的现象：同一密度矩阵可以由完全不同的系综产生（见
+练习 10.6）。}
+\end{qexample}
+
+\begin{qnotice}{系综不等价于叠加}
+务必分清两类“相加”：叠加态 $\frac{1}{\sqrt2}\ket{0}+\frac{1}{\sqrt2}\ket{1}$
+是一个\emph{纯态}，写成密度矩阵是
+$\frac12(\op{0}{0}+\op{0}{1}+\op{1}{0}+\op{1}{1})$，非对角元 $\frac12$ 承载着干涉；
+而系综 $\frac12\proj{0}+\frac12\proj{1}=\Id/2$ 的\emph{非对角元为零}，没有任何
+干涉。前者测量 $\X$ 必得 $+1$，后者测量 $\X$ 得到 $\pm1$ 各半。一个是量子叠加，
+一个是经典混合，密度矩阵把两者的区别编码在非对角元（相干项）里。
+\end{qnotice}
+
+\section{密度矩阵的判定与性质}
+
+\subsection{三个特征条件}
+
+任何密度矩阵都自动满足三条性质，反过来，满足这三条的算符也一定是某个系综的密度
+矩阵。
+
+\begin{theorem}[密度矩阵的刻画]\label{thm:ch10-char}
+算符 $\rho$ 是某个系综的密度矩阵，当且仅当：
+\begin{enumerate}
+\item $\rho^{\dagger}=\rho$（Hermitian，自伴）；
+\item $\rho$ 半正定：对一切 $\ket{\varphi}$ 有 $\braket{\varphi}{\rho}{\varphi}\ge0$；
+\item $\Tr\rho=1$（迹为 1）。
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+必要性：由式 \eqref{eq:ch10-def-rho}，
+\[
+\rho^{\dagger}=\sum_{i}p_{i}\bigl(\proj{\psi_{i}}\bigr)^{\dagger}
+=\sum_{i}p_{i}\proj{\psi_{i}}=\rho,
+\]
+\[
+\braket{\varphi}{\rho}{\varphi}=\sum_{i}p_{i}\braket{\varphi}{\psi_{i}}\braket{\psi_{i}}{\varphi}
+=\sum_{i}p_{i}\abs{\braket{\psi_{i}}{\varphi}}^{2}\ge0,
+\]
+\[
+\Tr\rho=\sum_{i}p_{i}\Tr\proj{\psi_{i}}=\sum_{i}p_{i}\norm{\psi_{i}}^{2}
+=\sum_{i}p_{i}=1.
+\]
+充分性（略证）：Hermitian 算符可谱分解为 $\rho=\sum_{j}\lambda_{j}\proj{u_{j}}$，
+半正定给出 $\lambda_{j}\ge0$，迹为 1 给出 $\sum_{j}\lambda_{j}=1$，于是
+$\{\lambda_{j},\ket{u_{j}}\}$ 就是一个合法系综。
+\end{proof}
+
+\begin{qmethod}{用特征值对话：一切判据都回到谱}
+密度矩阵是 Hermitian 的，所以永远可以谱分解 $\rho=\sum_{j}\lambda_{j}\proj{u_{j}}$，
+其中 $\lambda_{j}\in\RR$、$\{\ket{u_{j}}\}$ 正交归一。本章几乎所有判定——是否合法
+（$\lambda_j\ge0$、$\sum\lambda_j=1$）、是否纯态（是否只有一个 $\lambda_j=1$）、
+纯度多高（$\sum\lambda_j^{2}$）——都是特征值（“谱”）的语言。遇到密度矩阵，
+先问谱。
+\end{qmethod}
+
+\subsection{\texorpdfstring{纯度判据：$\Tr\rho^{2}\le1$}{纯度判据：Tr ρ² ≤ 1}}
+
+如何量化“一个态离纯态有多近”？答案是看 $\rho^{2}$ 离 $\rho$ 有多近——用迹来度量。
+
+\begin{theorem}[纯度判据]\label{thm:ch10-purity}
+对任何密度矩阵 $\rho$，
+\[
+\Tr\rho^{2}\le1,
+\]
+且\textbf{等号成立当且仅当 $\rho$ 是纯态}。$\Tr\rho^{2}$ 称为 $\rho$ 的
+\textbf{纯度}（purity）。
+\end{theorem}
+
+\begin{proof}
+用谱分解 $\rho=\sum_{j}\lambda_{j}\proj{u_{j}}$，则
+$\rho^{2}=\sum_{j}\lambda_{j}^{2}\proj{u_{j}}$，故
+\[
+\Tr\rho^{2}=\sum_{j}\lambda_{j}^{2}.
+\]
+由 $\lambda_{j}\ge0$ 与 $\sum_{j}\lambda_{j}=1$，
+\[
+\sum_{j}\lambda_{j}^{2}\le\Bigl(\sum_{j}\lambda_{j}\Bigr)^{2}=1,
+\]
+因为 $\sum_{j}\lambda_j^2\le(\sum_j\lambda_j)^2$ 展开后多出的交叉项
+$\sum_{j\ne k}\lambda_{j}\lambda_{k}\ge0$。等号成立当且仅当所有交叉项为零，即至多
+一个 $\lambda_{j}$ 非零，又 $\sum_{j}\lambda_{j}=1$，故这个非零特征值必为 $1$，
+即 $\rho=\proj{u_{j}}$ 为纯态。
+\end{proof}
+
+\begin{qexample}{判纯/混：三个典型矩阵}
+判断下列矩阵哪些是合法密度矩阵，并区分纯态与混合态：
+\[
+\rho_{1}=\proj{+},\qquad \rho_{2}=\frac{\Id}{2},\qquad
+\rho_{3}=0.9\proj{0}+0.1\proj{1}.
+\]
+\sikao{合法判据用 \cref{thm:ch10-char}（Hermitian、半正定、迹 1）；纯/混判据算
+$\rho^{2}$ 与 $\Tr\rho^{2}$，或直接看特征值。}
+\jiexi
+三个矩阵都 Hermitian 且迹为 1。看特征值与平方：
+\[
+\rho_{1}=\frac12\pmat{1&1\\1&1},\quad
+\rho_{1}^{2}=\rho_{1}\Longrightarrow \Tr\rho_{1}^{2}=\Tr\rho_{1}=1\ \text{纯态};
+\]
+\[
+\rho_{2}=\frac12\pmat{1&0\\0&1},\quad
+\rho_{2}^{2}=\frac14\Id\Longrightarrow \Tr\rho_{2}^{2}=\frac12<1\ \text{混合态};
+\]
+\[
+\rho_{3}=\pmat{0.9&0\\0&0.1},\quad
+\rho_{3}^{2}=\pmat{0.81&0\\0&0.01}\Longrightarrow
+\Tr\rho_{3}^{2}=0.82<1\ \text{混合态}.
+\]
+特征值分别是 $\{1,0\}$、$\{\frac12,\frac12\}$、$\{0.9,0.1\}$：只有 $\rho_{1}$ 的
+谱是“一个 $1$ 加全零”，故只有它是纯态。
+\pingzhu{$\rho_{2}$ 的纯度为 $1/2$，是所有单比特态纯度的最小值——它对应“完全无知”；
+$\rho_{3}$ 的纯度 $0.82$ 介于 $1/2$ 与 $1$ 之间，表示“接近纯态但不纯”。纯度是
+$[1/d,1]$ 上的连续标尺（$d$ 为维数）。}
+\end{qexample}
+
+\subsection{布洛赫球的推广：球面之内都是态}
+
+第 3 章学过：单比特纯态 $\ket{\psi}=\cos\frac{\theta}{2}\ket{0}+\e^{\im\varphi}
+\sin\frac{\theta}{2}\ket{1}$ 一一对应布洛赫球\emph{面}上的点。密度矩阵把它推广到
+整个球\emph{体}。
+
+\begin{theorem}[布洛赫球表示]\label{thm:ch10-bloch}
+任何 $2\times2$ 密度矩阵可唯一写成
+\[
+\rho=\frac12\bigl(\Id+\bm r\cdot\bm\sigma\bigr)
+=\frac12\bigl(\Id+r_x\X+r_y\Y+r_z\Z\bigr),
+\label{eq:ch10-bloch}
+\]
+其中 $\bm\sigma=(\X,\Y,\Z)$ 为 Pauli 矩阵组，\textbf{布洛赫向量}
+$\bm r=(r_x,r_y,r_z)\in\RR^{3}$ 满足 $\abs{\bm r}\le1$，且
+\[
+r_x=\Tr(\rho\X),\qquad r_y=\Tr(\rho\Y),\qquad r_z=\Tr(\rho\Z).
+\label{eq:ch10-rdef}
+\]
+$\abs{\bm r}=1$ 当且仅当 $\rho$ 是纯态；$\bm r=\bm0$ 对应最大混合态 $\Id/2$。
+\end{theorem}
+
+\begin{proof}
+先看表示的存在性。任何 $2\times2$ Hermitian 矩阵都形如
+$\rho=\frac12(t\,\Id+x\X+y\Y+z\Z)$（四个 Hermitian 基 $\Id,\X,\Y,\Z$ 张成全部
+$2\times2$ Hermitian 矩阵，系数由 $\Tr$ 求出且为实数）。由 $\Tr\rho=1$ 得
+$t=\Tr\rho=1$，于是式 \eqref{eq:ch10-bloch}。系数公式 \eqref{eq:ch10-rdef} 由
+Pauli 矩阵的迹性质 $\Tr\X=\Tr\Y=\Tr\Z=0$、$\Tr(\X^{2})=2$ 且不同 Pauli 矩阵相乘
+迹为零推出：
+\[
+\Tr(\rho\X)=\frac12\Tr\bigl(\Id\X+r_x\X^{2}+r_y\Y\X+r_z\Z\X\bigr)
+=\frac12\,r_x\cdot2=r_x,
+\]
+其余两个同理。
+
+再看 $\abs{\bm r}\le1$。利用恒等式 $(\bm r\cdot\bm\sigma)^{2}=\abs{\bm r}^{2}\Id$
+（可由 Pauli 矩阵的反对易与自平方性质逐项验证），$\rho$ 的特征值为
+$\frac12(1\pm\abs{\bm r})$：因为 $\Id+\bm r\cdot\bm\sigma$ 的特征值是
+$1\pm\abs{\bm r}$。半正定要求 $\frac12(1-\abs{\bm r})\ge0$，即 $\abs{\bm r}\le1$。
+最后看纯度：
+\[
+\Tr\rho^{2}=\frac14\Tr\bigl(\Id+2\bm r\cdot\bm\sigma+\abs{\bm r}^{2}\Id\bigr)
+=\frac14\bigl(2+2\abs{\bm r}^{2}\bigr)=\frac{1+\abs{\bm r}^{2}}{2},
+\label{eq:ch10-purity-bloch}
+\]
+其中用了 $\Tr\X=\Tr\Y=\Tr\Z=0$ 与 $\Tr\Id=2$。于是
+$\Tr\rho^{2}=1\Longleftrightarrow\abs{\bm r}=1$，配合
+\cref{thm:ch10-purity} 即得纯态判别；$\bm r=\bm0$ 时 $\rho=\Id/2$。
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.35]
+  \draw[fill=qbg!60] (0,0) circle (1.5);
+  \draw[dashed] (0,0) circle (1.5);
+  \draw[dashed] (0,0) ellipse (1.5 and 0.55);
+  \draw[->,qgray] (0,0) -- (0,1.55) node[above,black] {$z$};
+  \draw[->,qgray] (0,0) -- (1.4,-0.5) node[right,black] {$x$};
+  \draw[->,qgray] (0,0) -- (-1.4,-0.5) node[left,black] {$y$};
+  \draw[->,very thick,qdeep] (0,0) -- (-0.95,1.0);
+  \fill[qdeep] (-0.95,1.0) circle (1.4pt);
+  \node[font=\small] at (-1.35,1.12) {$\abs{\bm r}=1$（纯态）};
+  \draw[->,very thick,qblue] (0,0) -- (0.55,0.75);
+  \fill[qblue] (0.55,0.75) circle (1.4pt);
+  \node[font=\small] at (0.62,0.85) {$\abs{\bm r}<1$（混合态）};
+  \fill[qorange] (0,0) circle (1.6pt);
+  \node[font=\small] at (0.22,-0.22) {$\bm r=\bm0$：$\Id/2$};
+\end{tikzpicture}
+\caption{布洛赫球（体）：球面上的点（$\abs{\bm r}=1$）是纯态，球体内部的点
+（$\abs{\bm r}<1$）是混合态，球心 $\bm r=\bm0$ 是最大混合态 $\Id/2$。向量 $\bm r$
+的长度由纯度决定：$\Tr\rho^{2}=(1+\abs{\bm r}^{2})/2$。}
+\label{fig:ch10-bloch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{纯态与混合态的对照}
+\label{tab:ch10-pure-mixed}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+性质 & 纯态 $\rho=\proj{\psi}$ & 混合态（非纯态） \\
+\midrule
+数学形式 & 单个投影，秩 $1$ & $\sum_{i}p_{i}\proj{\psi_{i}}$，秩 $\ge2$ \\
+$\rho^{2}$ & $=\rho$（幂等） & $\ne\rho$ \\
+$\Tr\rho^{2}$ & $=1$ & $<1$ \\
+特征值谱 & $\{1,0,0,\dots\}$ & 若干介于 $0$ 与 $1$ 之间 \\
+布洛赫半径 $\abs{\bm r}$ & $=1$（球面） & $<1$（球内） \\
+$\Tr\rho$ & $1$ & $1$ \\
+判据 & $\rho^{2}=\rho\Leftrightarrow\Tr\rho^{2}=1
+\Leftrightarrow\abs{\bm r}=1$ & 上述三者均不成立 \\
+例子 & $\proj{+}$ & $\Id/2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{测量与演化}
+
+\subsection{测量概率：Born 规则的系综版}
+
+密度矩阵语境下的 Born 规则只需要“概率的概率”：系统以概率 $p_{i}$ 处于 $\ket{\psi_{i}}$，
+在该状态下测得结果 $m$ 的条件概率为 $\braket{\psi_{i}}{P_m}{\psi_{i}}$（$P_m$ 是
+对应结果 $m$ 的投影算符）。全概率公式给出
+\[
+\Prb(m)=\sum_{i}p_{i}\braket{\psi_{i}}{P_m}{\psi_{i}}
+=\sum_{i}p_{i}\Tr\bigl(P_m\proj{\psi_{i}}\bigr)
+=\Tr\Bigl(P_m\sum_{i}p_{i}\proj{\psi_{i}}\Bigr)
+=\Tr\bigl(P_m\rho\bigr).
+\label{eq:ch10-born}
+\]
+第二步用了恒等式 $\Tr(\op{a}{b})=\braket{b}{a}$（取 $\ket{a}=P_m\ket{\psi_i}$、
+$\ket{b}=\ket{\psi_i}$），第三步用了迹的线性与循环性。式 \eqref{eq:ch10-born} 就是
+密度矩阵版的 Born 规则；可观测量 $A$ 的期望值随之推广为
+\[
+\avg{A}=\Tr(A\rho).
+\label{eq:ch10-expectation}
+\]
+
+\subsection{测量后的状态}
+
+若测得结果 $m$，则系综中的每个成员 $\ket{\psi_{i}}$ 都按投影假设坍缩为
+$P_m\ket{\psi_{i}}/\sqrt{\braket{\psi_{i}}{P_m}{\psi_{i}}}$，且成员 $i$ 在“测得
+$m$”条件下的权重变为
+\[
+p_{i|m}=\frac{p_{i}\braket{\psi_{i}}{P_m}{\psi_{i}}}{\Prb(m)}
+\]
+（Bayes 公式）。于是测量后的密度矩阵为
+\[
+\rho_{m}=\sum_{i}p_{i|m}\,
+\frac{P_m\proj{\psi_{i}}P_m}{\braket{\psi_{i}}{P_m}{\psi_{i}}}
+=\frac{P_m\bigl(\sum_{i}p_{i}\proj{\psi_{i}}\bigr)P_m}{\Prb(m)}
+=\frac{P_m\,\rho\,P_m}{\Tr(P_m\rho)}.
+\label{eq:ch10-post}
+\]
+这个公式把“投影 + 归一化”一步到位，与纯态情形 $P_m\ket{\psi}/\norm{P_m\psi}$ 完全
+一致（取 $\rho=\proj{\psi}$ 即还原）。
+
+\subsection{酉演化}
+
+若整个系综在封闭环境中经受同一酉变换 $U$：$\ket{\psi_{i}}\to U\ket{\psi_{i}}$，则
+\[
+\rho=\sum_{i}p_{i}\proj{\psi_{i}}
+\ \longrightarrow\ \sum_{i}p_{i}U\proj{\psi_{i}}U^{\dagger}
+=U\Bigl(\sum_{i}p_{i}\proj{\psi_{i}}\Bigr)U^{\dagger}
+=U\rho U^{\dagger}.
+\label{eq:ch10-unitary}
+\]
+注意这与波函数版本的差别：$\ket{\psi}\to U\ket{\psi}$ 对应
+$\rho\to U\rho U^{\dagger}$（夹击两次，不是一次）。作为自检：
+$\Tr(U\rho U^{\dagger})=\Tr(\rho U^{\dagger}U)=\Tr\rho=1$，演化保持迹。
+
+\begin{qexample}{混合态的测量与坍缩}
+设 $\rho=\frac34\proj{0}+\frac14\proj{+}$。用 $\Z$ 基测量：
+(1) 求得到 $0$、$1$ 的概率与 $\avg{\Z}$；
+(2) 求两种结果对应的测量后状态。
+\sikao{投影算符为 $P_0=\proj{0}$、$P_1=\proj{1}$，概率用式 \eqref{eq:ch10-born}；
+测量后状态用式 \eqref{eq:ch10-post}。$\avg{\Z}$ 可用式 \eqref{eq:ch10-expectation}
+验证一致性。}
+\jiexi
+(1)
+\[
+\Prb(0)=\Tr\bigl(\proj{0}\rho\bigr)=\frac34\Tr\proj{0}+\frac14\Tr\bigl(\proj{0}\proj{+}\bigr)
+=\frac34+\frac14\,\abs{\braket{0}{+}}^{2}
+=\frac34+\frac18=\frac78,
+\]
+（用 $\Tr(\op{0}{0}\op{+}{+})=\abs{\braket{0}{+}}^{2}=1/2$），于是
+$\Prb(1)=1-\frac78=\frac18$。
+$\avg{\Z}=\frac34\Tr(\Z\proj{0})+\frac14\Tr(\Z\proj{+})
+=\frac34\cdot1+\frac14\cdot0=\frac34$，与 $\Prb(0)-\Prb(1)=\frac78-\frac18
+=\frac34$ 一致。
+(2) 由式 \eqref{eq:ch10-post}：
+\begin{align*}
+\rho_{0}&=\frac{P_0\rho P_0}{\Prb(0)}
+=\frac{\frac34\proj{0}+\frac14\abs{\braket{0}{+}}^{2}\proj{0}}{7/8}
+=\frac{\frac78\proj{0}}{7/8}=\proj{0},\\[3pt]
+\rho_{1}&=\frac{P_1\rho P_1}{\Prb(1)}
+=\frac{\frac14\cdot\frac12\proj{1}}{1/8}=\proj{1}.
+\end{align*}
+\pingzhu{测量后密度矩阵必为纯态投影——测量把经典无知也一并“解决”了：一旦看到结果，
+就不再有“是哪一支系综”的疑问。注意 $\rho_0$ 的计算中，$\proj{0}\proj{+}\proj{0}
+=\abs{\braket{0}{+}}^{2}\proj{0}$，这是外积夹击的通用技巧。}
+\end{qexample}
+
+\section{约化密度矩阵}\label{sec:ch10-reduced}
+
+\subsection{部分迹：只看子系统}
+
+复合系统 $AB$ 由密度矩阵 $\rho_{AB}$ 描述，但我们只能接触子系统 $A$。问：$A$ 上的
+一切可观测量 $M_A$ 的统计，能否由一个只属于 $A$ 的密度矩阵给出？要求它满足
+\[
+\Tr_A(M_A\rho_A)=\Tr_{AB}\bigl((M_A\ot\Id_B)\,\rho_{AB}\bigr)
+\quad\text{对一切}\ M_A,
+\]
+（左边是“用 $\rho_A$ 算 $A$ 上的期望”，右边是“把 $M_A$ 扩成 $M_A\ot\Id_B$ 后在
+复合系统上算”）。由迹的性质可验证，下面这个构造恰好满足要求。
+
+\begin{definition}[部分迹与约化密度矩阵]
+对复合系统 $AB$ 的密度矩阵 $\rho_{AB}$，在子系统 $B$ 上取\textbf{部分迹}
+（partial trace）得到 $A$ 的\textbf{约化密度矩阵}：
+\[
+\rho_A=\Tr_B(\rho_{AB})
+:=\sum_{j}\bigl(\Id_A\ot\bra{j}\bigr)\,\rho_{AB}\,\bigl(\Id_A\ot\ket{j}\bigr),
+\label{eq:ch10-partialtrace}
+\]
+其中 $\{\ket{j}\}$ 是 $B$ 的任意正交归一基（结果与基的选取无关）。
+\end{definition}
+
+对乘积项部分迹有简单规则：
+\[
+\Tr_B\Bigl(\op{a_1}{a_2}\ot\op{b_1}{b_2}\Bigr)
+=\op{a_1}{a_2}\cdot\Tr\bigl(\op{b_1}{b_2}\bigr)
+=\op{a_1}{a_2}\,\braket{b_2}{b_1},
+\label{eq:ch10-partialrule}
+\]
+（把式 \eqref{eq:ch10-partialtrace} 代入，$\ket{j}$ 跑遍 $B$ 的基即得），一般项按
+线性扩展。这给出实用的\textbf{分块规则}：
+
+\begin{proposition}[分块计算规则]\label{thm:ch10-blocks}
+把两比特密度矩阵 $\rho_{AB}$ 按 $A$ 的行/列指标写成 $2\times2$ 分块矩阵
+\[
+\rho_{AB}=\pmat{\rho_{11}&\rho_{12}\\ \rho_{21}&\rho_{22}},
+\qquad \rho_{kl}\ \text{是作用在}\ B\ \text{上的}\ 2\times2\ \text{块},
+\]
+则
+\[
+\Tr_B(\rho_{AB})=\pmat{\Tr\rho_{11}&\Tr\rho_{12}\\ \Tr\rho_{21}&\Tr\rho_{22}}.
+\]
+即“把每个 $B$ 块换成它的迹”，得到一个 $A$ 上的 $2\times2$ 矩阵。
+\end{proposition}
+
+\begin{qexample}{贝尔态约化为最大混合态}
+对贝尔态 $\ket{\Phi^{+}}=(\ket{00}+\ket{11})/\sqrt2$ 计算
+$\rho_A=\Tr_B\bigl(\proj{\Phi^{+}}\bigr)$，并解释结果。
+\sikao{先用外积展开写 $4\times4$ 矩阵，再用 \cref{thm:ch10-blocks} 的分块规则逐块
+取迹；最后验证 $\Tr\rho_A=1$ 与纯度。}
+\jiexi
+\[
+\rho_{AB}=\proj{\Phi^{+}}
+=\frac12\Bigl(\op{00}{00}+\op{00}{11}+\op{11}{00}+\op{11}{11}\Bigr)
+=\frac12\pmat{1&0&0&1\\0&0&0&0\\0&0&0&0\\1&0&0&1}.
+\]
+按 $A$ 的行列分块（第 1/2 行为 $A=\ket0$，第 3/4 行为 $A=\ket1$）：
+\[
+\rho_{11}=\frac12\pmat{1&0\\0&0},\quad
+\rho_{12}=\frac12\pmat{0&1\\0&0},\quad
+\rho_{21}=\frac12\pmat{0&0\\1&0},\quad
+\rho_{22}=\frac12\pmat{0&0\\0&1},
+\]
+于是
+\[
+\rho_A=\pmat{\Tr\rho_{11}&\Tr\rho_{12}\\ \Tr\rho_{21}&\Tr\rho_{22}}
+=\pmat{1/2&0\\0&1/2}=\frac{\Id}{2}.
+\]
+纯度为 $\Tr\rho_A^{2}=1/2<1$：\emph{一个纯态的子系统可以是最大混合态}。物理上，
+$\ket{\Phi^{+}}$ 中两个比特完美关联，但单独看任何一个比特都完全随机——关联信息
+藏在 $\rho_{AB}$ 的非对角块 $\rho_{12},\rho_{21}$ 里，取部分迹时被丢掉了。
+\pingzhu{这个例子是本章最重要的一段计算，务必亲手写一遍。它说明：部分迹不是
+“投影”，而是“把另一半忘掉”；忘掉的部分若承载着纠缠，局部就表现为经典随机。}
+\end{qexample}
+
+\subsection{纯态纠缠判据}
+
+对纯态 $\ket{\psi}_{AB}$，用第 4 章的 Schmidt 分解
+$\ket{\psi}=\sum_{j}\sqrt{\lambda_{j}}\ket{u_{j}}_A\ket{v_{j}}_B$
+（$\lambda_j\ge0$，$\sum_j\lambda_j=1$），代入部分迹直接得到
+\[
+\rho_A=\Tr_B\proj{\psi}=\sum_{j}\lambda_{j}\proj{u_{j}}.
+\]
+这就是 $\rho_A$ 的谱分解。
+
+\begin{theorem}[纯态纠缠判据]\label{thm:ch10-schmidt}
+设 $\ket{\psi}_{AB}$ 是纯态。则
+\[
+\ket{\psi}_{AB}\ \text{可分离（乘积态）}
+\Longleftrightarrow \rho_A\ \text{是纯态}
+\Longleftrightarrow \Tr\rho_A^{2}=1;
+\]
+\[
+\ket{\psi}_{AB}\ \text{纠缠}
+\Longleftrightarrow \rho_A\ \text{是混合态}
+\Longleftrightarrow \Tr\rho_A^{2}<1.
+\]
+\end{theorem}
+
+\begin{proof}
+由 $\rho_A=\sum_j\lambda_j\proj{u_j}$，$\Tr\rho_A^{2}=\sum_j\lambda_j^{2}$。
+$\Tr\rho_A^{2}=1$ 当且仅当恰有一个 Schmidt 系数为 $1$（其余为零），即
+$\ket{\psi}=\ket{u_1}_A\ket{v_1}_B$ 是乘积态；否则至少两个 Schmidt 系数非零，即
+纠缠。
+\end{proof}
+
+\begin{qmethod}{纠缠的子系统的局部视角：部分迹}
+判断“$\ket{\psi}_{AB}$ 是否纠缠”不必去检查 $\ket{\psi}$ 能否分解成
+$\ket{a}\ket{b}$——只要算 $\rho_A=\Tr_B\proj{\psi}$，再看 $\rho_A$ 纯不纯。
+纠缠被翻译成了局部统计：\emph{全局是纯的，局部是混的，中间差的那部分纯度就是
+纠缠}。这把一个“分解存在性”的代数难题，变成了一个可计算、可测量的纯度问题，
+也是量子纠缠度量（如纠缠熵 $S(\rho_A)=-\Tr\rho_A\log\rho_A$）的出发点。
+\end{qmethod}
+
+\begin{qexample}{用约化密度矩阵判断纠缠}
+判断 $\ket{\psi}=(\ket{00}+\ket{01}+\ket{10})/\sqrt3$ 是否纠缠。
+\sikao{算 $\rho_A=\Tr_B\proj{\psi}$，再算 $\Tr\rho_A^{2}$，用
+\cref{thm:ch10-schmidt} 下结论。}
+\jiexi
+\begin{align*}
+\rho_{AB}&=\frac13\Bigl(\op{00}{00}+\op{00}{01}+\op{00}{10}
++\op{01}{00}+\op{01}{01}+\op{01}{10}\Bigr)\\
+&\qquad+\frac13\Bigl(\op{10}{00}+\op{10}{01}+\op{10}{10}\Bigr).
+\end{align*}
+对 $B$ 取部分迹（用式 \eqref{eq:ch10-partialrule}：$B$ 部分的外积 $\op{b_1}{b_2}$
+换成内积 $\braket{b_2}{b_1}$）：
+\begin{align*}
+\rho_A&=\frac13\Bigl[
+\op{0}{0}\bigl(1+1\bigr)+\op{0}{1}\cdot1+\op{1}{0}\cdot1+\op{1}{1}\cdot1\Bigr]\\
+&=\frac13\Bigl(2\op{0}{0}+\op{0}{1}+\op{1}{0}+\op{1}{1}\Bigr)
+=\frac13\pmat{2&1\\1&1}.
+\end{align*}
+验证：$\Tr\rho_A=1$；纯度
+\[
+\Tr\rho_A^{2}=\frac19\Tr\pmat{2&1\\1&1}^{2}
+=\frac19\Tr\pmat{5&3\\3&2}=\frac79<1,
+\]
+故 $\rho_A$ 是混合态，$\ket{\psi}$ 纠缠。
+\pingzhu{$\ket{\psi}$ 含三项而不是两项，确实不能写成 $\ket{a}\ket{b}$；但我们的判断
+没有做任何分解尝试，纯度 $7/9<1$ 一步定案。这就是
+\cref{thm:ch10-schmidt} 的力量。}
+\end{qexample}
+
+\section{量子信道初步}\label{sec:ch10-channel}
+
+\subsection{Kraus 表示}
+
+真实量子设备不可避免地与环境相互作用：比特翻转、相位漂移、能量弛豫……这些过程
+把“好”的密度矩阵变成“坏”的密度矩阵。抽象地说，一个把输入密度矩阵 $\rho$ 映射为
+输出密度矩阵 $\rho'$ 的过程称为\textbf{量子信道}（quantum channel）。环境是外部
+的，所以信道必然取“系综被环境扰动后再平均”的形式：设系统与环境初始不相关，
+$\rho_{SE}=\rho\ot\proj{e_0}$，二者经历联合酉演化 $U$，最后把环境忘掉（部分迹）：
+\[
+\mathcal{E}(\rho)=\Tr_E\Bigl(U\,\bigl(\rho\ot\proj{e_0}\bigr)\,U^{\dagger}\Bigr).
+\]
+取环境的一组基 $\{\ket{e_k}\}$ 展开部分迹，设 $K_k=\braket{e_k}{U}{e_0}$（一个作用
+在系统上的算符），即得
+\[
+\mathcal{E}(\rho)=\sum_{k}K_k\,\rho\,K_k^{\dagger}.
+\label{eq:ch10-kraus}
+\]
+这就是信道的 \textbf{Kraus 表示}，$K_k$ 称为 \textbf{Kraus 算符}。直觉是：环境有
+多种可能的“结局” $\ket{e_k}$，每种结局以算符 $K_k$ 扰动系统，最后按环境结局的
+概率加权平均——这正是“信息丢失”的数学化身。
+
+Kraus 算符必须满足\textbf{完备性关系}
+\[
+\sum_{k}K_k^{\dagger}K_k=\Id.
+\label{eq:ch10-completeness}
+\]
+推导：输出仍是密度矩阵，故迹必须为 $1$：
+\[
+1=\Tr\mathcal{E}(\rho)=\sum_{k}\Tr\bigl(K_k\rho K_k^{\dagger}\bigr)
+=\sum_{k}\Tr\bigl(K_k^{\dagger}K_k\rho\bigr)
+=\Tr\Bigl(\bigl(\sum_k K_k^{\dagger}K_k\bigr)\rho\Bigr)
+\]
+对一切 $\rho$ 成立。取 $\rho=\proj{\varphi}$，即
+$\braket{\varphi}{\sum_kK_k^{\dagger}K_k}{\varphi}=1$ 对一切 $\ket{\varphi}$ 成立，
+故 $\sum_k K_k^{\dagger}K_k=\Id$。反过来，满足式 \eqref{eq:ch10-completeness} 的
+任意一组算符都定义一个保迹信道。至于“完全正定”（complete positivity）——把信道
+作用在纠缠系统的半边之后输出仍是合法密度矩阵——Kraus 形式自动保证这一点，一句话：
+\emph{只要写成了 Kraus 形式，就无需担心会输出“非物理”的状态}。
+
+\subsection{三个标准信道}
+
+\begin{enumerate}
+\item \textbf{比特翻转信道}（bit-flip channel）。以概率 $p$ 发生 $\X$ 翻转、以概率
+$1-p$ 无事发生：
+\[
+\mathcal{E}(\rho)=(1-p)\rho+p\,\X\rho\X,
+\qquad
+K_1=\sqrt{1-p}\,\Id,\quad K_2=\sqrt{p}\,\X.
+\label{eq:ch10-bitflip}
+\]
+完备性：$K_1^{\dagger}K_1+K_2^{\dagger}K_2=(1-p)\Id+p\,\X^{2}=\Id$。作用在
+$\proj{0}$ 上得 $(1-p)\proj{0}+p\proj{1}$——经典比特以概率 $p$ 出错，完全符合直觉。
+\item \textbf{退极化信道}（depolarizing channel）。以概率 $p$ 把量子比特“抹成”
+最大混合态：
+\[
+\mathcal{E}(\rho)=(1-p)\rho+p\,\frac{\Id}{2}.
+\label{eq:ch10-depolar}
+\]
+它的 Kraus 形式来自恒等式 $\Id/2=\frac14(\rho+\X\rho\X+\Y\rho\Y+\Z\rho\Z)$
+（对一切 $\rho$ 成立：由 $(\bm r\cdot\bm\sigma)$ 的 Pauli 代数可证
+$\rho+\X\rho\X+\Y\rho\Y+\Z\rho\Z=2\Id$，即四条 Pauli 方向各以 $1/4$ 混合即得完全
+随机）。代入式 \eqref{eq:ch10-depolar}：
+\[
+\mathcal{E}(\rho)=\Bigl(1-\frac{3p}{4}\Bigr)\rho+\frac{p}{4}\X\rho\X+\frac{p}{4}\Y\rho\Y
++\frac{p}{4}\Z\rho\Z,
+\]
+故
+\[
+K_0=\sqrt{1-\frac{3p}{4}}\,\Id,\quad
+K_1=\sqrt{\frac{p}{4}}\,\X,\quad
+K_2=\sqrt{\frac{p}{4}}\,\Y,\quad
+K_3=\sqrt{\frac{p}{4}}\,\Z.
+\]
+完备性：$\sum_k K_k^{\dagger}K_k=(1-\frac{3p}{4})\Id+\frac{p}{4}(\X^{2}+\Y^{2}
++\Z^{2})=(1-\frac{3p}{4}+\frac{3p}{4})\Id=\Id$。
+\item \textbf{振幅阻尼信道}（amplitude-damping channel）。描述能量弛豫：激发态
+$\ket{1}$ 以概率 $\gamma$ 衰变到基态 $\ket{0}$（如原子自发辐射）。Kraus 算符为
+\[
+K_0=\op{0}{0}+\sqrt{1-\gamma}\,\op{1}{1}
+=\pmat{1&0\\0&\sqrt{1-\gamma}},\qquad
+K_1=\sqrt{\gamma}\,\op{0}{1}=\pmat{0&\sqrt{\gamma}\\0&0}.
+\label{eq:ch10-ampdamp}
+\]
+完备性：$K_0^{\dagger}K_0+K_1^{\dagger}K_1=\proj{0}+(1-\gamma)\proj{1}
++\gamma\proj{1}=\Id$。物理含义：$K_1$ 把 $\ket{1}$ 送到 $\ket{0}$（光子被环境
+“带走”），$K_0$ 对应“没有光子发射”的分支，$\ket{1}$ 的概率幅被削弱为
+$\sqrt{1-\gamma}$。
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  every node/.style={font=\small},
+  box/.style={draw=qblue,rounded corners,align=center,minimum height=0.9cm,inner sep=4pt},
+  arrow/.style={-{Stealth[length=2.5mm]},thick,qdeep}]
+  % 上排：Kraus 观点
+  \node[box] (rin) {$\rho$};
+  \node[box,fill=qbg] (ch) at (3.2,0) {量子信道 $\mathcal{E}$\\ $\mathcal{E}(\rho)=\sum_k K_k\rho K_k^{\dagger}$};
+  \node[box] (rout) at (6.4,0) {$\rho'=\mathcal{E}(\rho)$};
+  \draw[arrow] (rin) -- (ch);
+  \draw[arrow] (ch) -- (rout);
+  \node[font=\footnotesize,qgray] at (3.2,0.75) {Kraus 观点：算符混合};
+  % 下排：环境观点
+  \node[box] (rin2) at (0,-2.4) {$\rho\ot\proj{e_0}$};
+  \node[box,fill=qbg2] (u) at (3.2,-2.4) {联合酉演化 $U$\\（系统 + 环境）};
+  \node[box] (tr) at (6.4,-2.4) {$\Tr_E$（丢弃环境）};
+  \node[box] (rout2) at (8.6,-2.4) {$\rho'$};
+  \draw[arrow] (rin2) -- (u);
+  \draw[arrow] (u) -- (tr);
+  \draw[arrow] (tr) -- (rout2);
+  \node[font=\footnotesize,qgray] at (3.2,-1.65) {环境观点：酉演化 + 部分迹};
+  \draw[thick,dashed,qgray] (0,-1.35) -- (9.2,-1.35);
+  \node[font=\footnotesize,qgray,anchor=east] at (9.2,-0.9) {两种观点等价（Stinespring 表示）};
+\end{tikzpicture}
+\caption{量子信道的两种等价观点：上方是 Kraus 观点——把噪声写成若干算符的混合作用；
+下方是环境观点——把环境显式地请进来，做联合酉演化后再用部分迹丢弃环境。前者便于
+计算，后者揭示噪声的物理来源。}
+\label{fig:ch10-channel}
+\end{figure}
+
+\begin{qexample}{三个信道的显式计算}
+(1) 比特翻转信道（$p=0.1$）作用在 $\rho=\proj{0}$ 上，求输出与布洛赫向量；
+(2) 退极化信道（$p=0.2$）作用在 $\rho=\proj{0}$ 上，求输出；
+(3) 振幅阻尼信道作用在 $\rho=\proj{+}$ 上，求输出矩阵，验证迹为 $1$ 与
+$\gamma\to0$ 的极限。
+\sikao{直接套式 \eqref{eq:ch10-bitflip}、\eqref{eq:ch10-depolar}、
+\eqref{eq:ch10-ampdamp}。布洛赫向量由 $\proj{0}$ 的 $\bm r=(0,0,1)$ 与
+$\X\bm\sigma\X$ 的符号规则得到，或用矩阵乘法。}
+\jiexi
+(1)
+\[
+\mathcal{E}(\proj{0})=(1-p)\proj{0}+p\proj{1}
+=\pmat{1-p&0\\0&p}=\pmat{0.9&0\\0&0.1},
+\]
+布洛赫向量 $\bm r=(0,0,1-2p)=(0,0,0.8)$：沿 $z$ 轴收缩。
+(2)
+\[
+\mathcal{E}(\proj{0})=(1-p)\proj{0}+p\frac{\Id}{2}
+=\pmat{1-\frac p2&0\\0&\frac p2}=\pmat{0.9&0\\0&0.1},
+\]
+恰与 (1) 数值相同（巧合：都是 $0.9/0.1$），但注意退极化的布洛赫向量是
+$\bm r=(0,0,1-p)=(0,0,0.8)$，与 (1) 相同也是数值巧合；一般地比特翻转使
+$\bm r=(r_x,-r_y,-r_z)$，退极化使 $\bm r\to(1-p)\bm r$。
+(3) 由式 \eqref{eq:ch10-ampdamp}，$\proj{+}=\frac12\pmat{1&1\\1&1}$：
+\[
+K_0\proj{+}K_0^{\dagger}=\frac12\pmat{1&\sqrt{1-\gamma}\\[1pt]\sqrt{1-\gamma}&1-\gamma},
+\qquad
+K_1\proj{+}K_1^{\dagger}=\frac{\gamma}{2}\pmat{1&0\\0&0},
+\]
+\[
+\mathcal{E}(\proj{+})=\frac12\pmat{1+\gamma&\sqrt{1-\gamma}\\[1pt]\sqrt{1-\gamma}&1-\gamma}.
+\]
+迹 $=\frac12(1+\gamma+1-\gamma)=1$；$\gamma\to0$ 时回到 $\proj{+}$。
+\pingzhu{振幅阻尼对 $\ket{+}$ 的“不对称”打击是典型的：对角元里 $0$ 分量从
+$1/2$ 涨到 $(1+\gamma)/2$（能量向下弛豫），非对角元（相干）按 $\sqrt{1-\gamma}$
+衰减。相干项衰减得比能量慢一半，这正是量子硬件里 $T_2\le2T_1$ 的来源。}
+\end{qexample}
+
+\section{保真度简介}
+
+\subsection{定义与纯态情形}
+
+“两个量子态有多接近？”与经典概率分布不同，量子态之间没有唯一自然的距离，但
+有一个最常用的标准答案——保真度（fidelity）。
+
+\begin{definition}[保真度]
+两个密度矩阵 $\rho,\sigma$ 之间的\textbf{保真度}定义为
+\[
+F(\rho,\sigma)=\Bigl(\Tr\sqrt{\sqrt{\rho}\,\sigma\,\sqrt{\rho}}\Bigr)^{2},
+\label{eq:ch10-fidelity}
+\]
+其中 $\sqrt{\rho}$ 是 $\rho$ 的正平方根（谱分解后对特征值开方）。
+\end{definition}
+
+为什么定义成这么绕的形式？看纯态情形就明白了。
+
+\begin{proposition}[纯态保真度]\label{thm:ch10-fid-pure}
+(1) 若 $\rho=\proj{\psi}$、$\sigma=\proj{\phi}$，则
+\[
+F(\proj{\psi},\proj{\phi})=\abs{\braket{\psi}{\phi}}^{2};
+\]
+(2) 若 $\rho=\proj{\psi}$ 是纯态，则 $F(\proj{\psi},\sigma)=\braket{\psi}{\sigma}{\psi}
+=\Tr(\sigma\proj{\psi})$。
+\end{proposition}
+
+\begin{proof}
+(1) 对纯态 $\rho=\proj{\psi}$，有 $\rho^{2}=\rho$，故 $\sqrt{\rho}=\rho$。于是
+\[
+\sqrt{\rho}\,\sigma\,\sqrt{\rho}
+=\proj{\psi}\,\proj{\phi}\,\proj{\psi}
+=\braket{\psi}{\phi}\braket{\phi}{\psi}\proj{\psi}
+=\abs{\braket{\psi}{\phi}}^{2}\proj{\psi},
+\]
+开方得 $\abs{\braket{\psi}{\phi}}\,\proj{\psi}$，取迹得 $\abs{\braket{\psi}{\phi}}$，
+平方即证。
+(2) 令 $\sigma=\sum_j q_j\proj{\phi_j}$ 为谱分解。在 (1) 的推导中以 $\sigma$
+代替 $\proj{\phi}$，由线性性：
+\[
+\sqrt{\rho}\,\sigma\,\sqrt{\rho}
+=\sum_j q_j\abs{\braket{\psi}{\phi_j}}^{2}\proj{\psi}
+=\braket{\psi}{\Bigl(\sum_j q_j\proj{\phi_j}\Bigr)}{\psi}\,\proj{\psi}
+=\braket{\psi}{\sigma}{\psi}\,\proj{\psi},
+\]
+开方取迹再平方，得 $F(\proj{\psi},\sigma)=\braket{\psi}{\sigma}{\psi}$。
+\end{proof}
+
+式 (1) 正是读者熟悉的“重叠模方”：纯态之间的保真度就是 Born 规则中“一个态被当作
+另一个态测量”的概率，完全符合直觉——$\ket{\psi}=\ket{\phi}$ 时 $F=1$，正交时
+$F=0$。一般情形下保真度满足：$0\le F(\rho,\sigma)\le1$，$F=1\Leftrightarrow
+\rho=\sigma$，且 $F$ 对称。式 (2) 极其实用：\emph{要算“实验制备出的混合态 $\sigma$
+离目标纯态 $\ket{\psi}$ 有多近”，只需算一个期望值 $\braket{\psi}{\sigma}{\psi}$}。
+
+\subsection{应用}
+
+保真度是量子实验的“质检员”。在\textbf{状态层析}（state tomography）中，实验者
+通过大量测量重建出估计态 $\hat\rho$，然后用 $F(\hat\rho,\rho_{\text{目标}})$ 报告
+重建质量，$F$ 越接近 $1$ 说明设备越好；在量子门校准中，目标态 $\ket{\psi}$ 与
+实际输出态 $\sigma$ 的保真度直接量化门的误差。保真度还与“态的可区分性”挂钩：
+$F$ 越高，两个态越难被任何测量区分。这套语言将贯穿后续量子纠错与量子硬件的讨论。
+
+\begin{qexample}{保真度的计算}
+计算：(1) $F(\proj{0},\proj{+})$；(2) $F(\Id/2,\proj{0})$；(3) 对对角态
+$\rho=\diag(3/4,1/4)$ 与 $\sigma=\diag(1/2,1/2)$，求 $F(\rho,\sigma)$。
+\sikao{前两问用 \cref{thm:ch10-fid-pure}（纯态公式与“混合对纯态”公式）；第三问
+两个对角态可交换，$\sqrt\rho\,\sigma\sqrt\rho=\rho\sigma$ 也是对角阵，开方就是
+逐项开方。}
+\jiexi
+(1) 纯态公式：
+\[
+F(\proj{0},\proj{+})=\abs{\braket{0}{+}}^{2}=\frac12.
+\]
+(2) 混合态对纯态：
+\[
+F(\Id/2,\proj{0})=\braket{0}{\frac{\Id}{2}}{0}=\frac12.
+\]
+(3) $\sqrt\rho\,\sigma\sqrt\rho=\rho\sigma=\diag(3/8,1/8)$，开方得
+$\diag(\sqrt{3/8},\sqrt{1/8})$，
+\[
+F(\rho,\sigma)=\Bigl(\sqrt{\frac38}+\sqrt{\frac18}\Bigr)^{2}
+=\frac{\bigl(\sqrt3+1\bigr)^{2}}{8}
+=\frac{2+\sqrt3}{4}\approx0.933.
+\]
+\pingzhu{(1) 与 (2) 的数值相同但含义不同：(1) 是两个纯态之间“重叠的模方”，
+(2) 是“完全随机的态与确定态 $\ket{0}$”之间的距离——最大混合态对任何纯态的保真度
+都是 $1/2$。直觉：再烂的混合态 $\Id/2$，也有一半“成分”与任何纯态一致。
+(3) 显示一般公式的机械流程：先夹击，再谱开方，最后取迹平方。}
+\end{qexample}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 密度矩阵 $\rho=\sum_i p_i\proj{\psi_i}$ 统一描述三种不确定性：系综制备的
+  经典无知、纠缠子系统的局部随机、信息丢失（丢弃环境）。
+  \item 判定：Hermitian、半正定、$\Tr\rho=1$；纯度 $\Tr\rho^{2}\le1$，等号当且仅
+  当纯态（特征值展开：$\sum\lambda_j^{2}\le(\sum\lambda_j)^{2}$）。
+  \item 布洛赫球推广：$\rho=\frac12(\Id+\bm r\cdot\bm\sigma)$，$\bm r$ 的分量由
+  $\Tr(\rho\X)$ 等给出，$\abs{\bm r}\le1$；$\Tr\rho^{2}=(1+\abs{\bm r}^{2})/2$，
+  球面是纯态、球内是混合态、球心是 $\Id/2$。
+  \item 测量：$\Prb(m)=\Tr(P_m\rho)$，测量后 $\rho_m=P_m\rho P_m/\Tr(P_m\rho)$；
+  酉演化 $\rho\to U\rho U^{\dagger}$；期望 $\avg{A}=\Tr(A\rho)$。
+  \item 约化密度矩阵：$\rho_A=\Tr_B\rho_{AB}$；分块规则“逐块取迹”；贝尔态
+  $\ket{\Phi^{+}}$ 约化为 $\Id/2$——纠缠纯态的局部是最大混合态；纯态纠缠判据：
+  $\Tr\rho_A^{2}<1\Leftrightarrow$ 纠缠（Schmidt 系数个数 $\ge2$）。
+  \item 量子信道：Kraus 表示 $\mathcal{E}(\rho)=\sum_k K_k\rho K_k^{\dagger}$，完备性
+  $\sum_kK_k^{\dagger}K_k=\Id$ 保证保迹；三例：比特翻转 $(1-p)\rho+p\X\rho\X$、
+  退极化 $(1-p)\rho+p\Id/2$、振幅阻尼 $K_0=\op00+\sqrt{1-\gamma}\,\op11$、
+  $K_1=\sqrt{\gamma}\,\op01$。
+  \item 保真度 $F(\rho,\sigma)=(\Tr\sqrt{\sqrt\rho\,\sigma\sqrt\rho})^{2}$；
+  纯态情形 $F=\abs{\braket{\psi}{\phi}}^{2}$；$F(\proj{\psi},\sigma)=
+  \braket{\psi}{\sigma}{\psi}$；用于状态层析与量子态比较。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\paragraph*{基础题}
+\item 判断下列算符哪些是合法密度矩阵，并区分纯态与混合态：$\Id/2$；
+$0.9\proj{0}+0.2\proj{1}$；$\proj{+}$；$\frac12\proj{0}-\frac12\proj{1}$。
+（提示：检查 $\Tr\rho$ 与特征值的符号；第三个是纯态，第二、四个不合法。）
+\item 计算 $\rho=\frac13\proj{0}+\frac23\proj{+}$ 的 $\Tr\rho^{2}$ 与布洛赫向量，
+判断纯/混。（提示：$\bm r=(2/3,0,1/3)$，$\Tr\rho^{2}=7/9$。）
+\item 对贝尔态 $\ket{\Psi^{-}}=(\ket{01}-\ket{10})/\sqrt2$ 计算约化密度矩阵
+$\rho_A$，验证它是 $\Id/2$。（提示：用分块规则，交叉项 $\op{01}{10}$ 的 $B$ 块
+迹为 $\braket{0}{1}=0$。）
+\paragraph*{进阶题}
+\item 用特征值展开完整推导 $\Tr\rho^{2}\le1$，并证明等号当且仅当纯态。
+（提示：交叉项 $\sum_{j\ne k}\lambda_j\lambda_k\ge0$ 何时为零？）
+\item 推导 $\Tr\rho^{2}=(1+\abs{\bm r}^{2})/2$，并由此证明 $\abs{\bm r}\le1$。
+（提示：用 $\Tr\Id=2$、$\Tr\sigma_i=0$、$(\bm r\cdot\bm\sigma)^{2}=\abs{\bm r}^{2}\Id$。）
+\item 证明系综不等价：$\frac12\proj{0}+\frac12\proj{1}
+=\frac12\proj{+}+\frac12\proj{-}$。这说明密度矩阵“忘记”了系综的构成。
+（提示：两边都算成 $\Id/2$。）
+\item 把比特翻转信道作用在 $\rho=\proj{0}$ 上，求输出态的纯度 $\Tr\rho'^{2}$ 与
+布洛赫向量，并画出它们在 $p\in[0,1]$ 上的变化。（提示：$\bm r=(0,0,1-2p)$，
+$\Tr\rho'^{2}=1-2p+2p^{2}$。）
+\paragraph*{挑战题}
+\item 证明振幅阻尼信道把布洛赫向量变为
+\[
+(r_x,r_y,r_z)\mapsto\Bigl(\sqrt{1-\gamma}\,r_x,\ \sqrt{1-\gamma}\,r_y,\
+\gamma+(1-\gamma)\,r_z\Bigr),
+\]
+并解释布洛赫球的收缩与整体下移。（提示：把 $\rho=\frac12(\Id+\bm r\cdot\bm\sigma)$
+代入 $\sum_kK_k\rho K_k^{\dagger}$，用 Pauli 代数逐项计算；球心移到
+$(0,0,\gamma)$，半径缩为 $1-\gamma$。）
+\end{enumerate}

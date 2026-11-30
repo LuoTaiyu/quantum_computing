@@ -1,0 +1,49 @@
+# 量子计算：理论、方法与应用
+
+一本从**高中毕业生零基础**出发、循序渐进的量子计算中文教材，最终以 230 页 A4 PDF 交付。
+
+## 关于本书
+
+- **读者定位**：只要求高中数学与基础物理（复数、向量、概率），所有工具随用随建；
+- **编写主线**：先回答“为什么”，再回答“是什么”，最后回答“怎么做”；
+- **内容特色**：每个重要结论都有完整推导，67 道例题全部配有【思路分析】与【解析】，
+  全书 12 个“思维方法”框提炼可迁移的思考策略，140+ 道分级练习题（基础/进阶/挑战）；
+- **配图配表**：约 40 张图（布洛赫球、量子电路、算法几何图像、流程图）与 20 余张三线表。
+
+## 目录结构
+
+| 章节 | 内容 |
+|---|---|
+| 第 1–2 章 | 绪论与数学基础（复数/欧拉公式、线性代数、张量积、概率、复杂度） |
+| 第 3–4 章 | 量子比特与布洛赫球、测量公设、多量子比特与纠缠、CHSH、隐形传态、超密编码 |
+| 第 5–6 章 | 量子门与量子电路、Deutsch / Deutsch–Jozsa / Bernstein–Vazirani / Simon 算法 |
+| 第 7–9 章 | 量子傅里叶变换与相位估计、Shor 算法（N=15 全流程推演）、Grover 搜索 |
+| 第 10–14 章 | 密度矩阵与量子信道、量子纠错、量子硬件、BB84 量子密码、VQE/QAOA 变分算法 |
+| 附录 A / B | 数学工具箱与习题答案、Qiskit 仿真实验指南 |
+
+## 文件说明
+
+- `量子计算：理论、方法与应用.pdf` — 最终成品 PDF（230 页 A4）；
+- `src/main.tex` — 主文件；
+- `src/preamble.tex` — 全书公共宏包与宏定义（统一记号、例题/思维方法盒子的样式）；
+- `src/chapters/*.tex` — 第 1–14 章正文与附录 A、B；
+- `src/STYLE.md` — 写作规范（供协作作者使用）。
+
+## 如何重新编译
+
+需要 XeLaTeX 与 ctex 中文支持（TeX Live 2023+），以及以下宏包：
+`ctex pgf pgfplots quantikz tcolorbox amscls mathtools siunitx listings enumitem
+cleveref bookmark tabularx multirow caption bm cancel colortbl mathrsfs tikz-cd
+tikzfill pdfcol xargs xstring varwidth`。
+
+```bash
+tlmgr install ctex pgf pgfplots quantikz tcolorbox amscls mathtools siunitx \
+  listings enumitem cleveref bookmark tabularx multirow caption bm cancel \
+  colortbl mathrsfs tikz-cd tikzfill pdfcol xargs xstring varwidth needspace \
+  skeleton verbatim ltxcmds mdframed zref ifoddpage mweights fontaxes translations
+
+cd src
+latexmk -xelatex -interaction=nonstopmode -halt-on-error main.tex
+```
+
+生成结果位于 `src/main.pdf`。

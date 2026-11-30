@@ -1,0 +1,760 @@
+% ======================================================================
+% 第 2 章 数学基础：复数、线性代数与概率
+% ======================================================================
+\chapter{数学基础：复数、线性代数与概率}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 熟练进行复数四则运算，用欧拉公式进行极坐标表示与指数运算；
+  \item 理解向量空间、基、内积、规范正交基的概念，会做 Gram--Schmidt 正交化；
+  \item 掌握矩阵乘法、迹、共轭转置、特征值与特征向量、酉矩阵与投影算符；
+  \item 计算两个空间的张量积（包括矩阵的张量积）；
+  \item 运用概率公理、条件概率、贝叶斯公式、期望与方差解决问题；
+  \item 使用 $\bigO{\cdot}$ 记号比较算法的增长阶。
+\end{itemize}
+\end{goals}
+
+量子力学是用线性代数写成的语言：量子态是复向量，测量是投影，演化是酉矩阵。本章把
+高中数学里的复数、向量、概率三件工具系统升级一遍。如果你对某节已经很熟，可以快速
+浏览后直接做例题；但请特别注意 \ref{sec:linspace} 节的\textbf{复内积}与
+\ref{sec:tensor} 节的\textbf{张量积}——它们是经典线性代数课程通常不强调、而在量子
+计算中无时无刻不在使用的内容。
+
+\section{复数：从解方程谈起}
+
+\subsection{复数的定义与四则运算}
+
+高中已经学过：为了让方程 $x^2+1=0$ 有解，引入虚数单位 $\im$，满足 $\im^2=-1$。
+一个\textbf{复数}形如
+\[
+z=a+\im b,\qquad a,b\in\RR,
+\]
+其中 $a=\Re(z)$ 称为\textbf{实部}，$b=\Im(z)$ 称为\textbf{虚部}。两个复数相等的含义是
+实部、虚部分别相等。四则运算按“把 $\im$ 当字母、再用 $\im^2=-1$ 化简”进行：
+\[
+(a+\im b)+(c+\im d)=(a+c)+\im(b+d),
+\]
+\[
+(a+\im b)(c+\im d)=ac+ad\,\im+bc\,\im+bd\,\im^2=(ac-bd)+\im(ad+bc).
+\]
+除法通过“分子分母同乘分母的共轭”实现。复数 $z=a+\im b$ 的\textbf{共轭}为
+$\conj{z}=a-\im b$，\textbf{模}为
+\[
+\abs{z}=\sqrt{a^2+b^2}=\sqrt{z\conj{z}}.
+\]
+
+\begin{qnotice}{模长公式的用途}
+公式 $\abs{z}^2=z\conj{z}$ 是全书使用频率最高的恒等式之一：第 3 章测量概率
+$\abs{\alpha}^2$ 的各类化简、第 5 章“幺正性保持概率”的证明，都靠它。请务必熟记。
+\end{qnotice}
+
+\subsection{复平面与极坐标}
+
+把 $z=a+\im b$ 对应到平面上的点 $(a,b)$，就得到\textbf{复平面}：实部为横轴，虚部为
+纵轴。模 $\abs{z}$ 是点到原点的距离，\textbf{辐角} $\theta=\arg z$ 是向量与正实轴的
+夹角。由图 \ref{fig:ch2-complexplane} 立即得到极坐标表示
+\[
+z=r(\cos\theta+\im\sin\theta),\qquad r=\abs{z},\ \ \theta=\arg z.
+\]
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.15]
+  \draw[->] (-0.3,0) -- (3.4,0) node[right] {$\Re$};
+  \draw[->] (0,-0.3) -- (0,2.3) node[above] {$\Im$};
+  \draw[thick,qblue,->] (0,0) -- (2.4,1.6) node[midway,above left] {$z$};
+  \draw[dashed,qgray] (2.4,0) -- (2.4,1.6) node[midway,right] {$b$};
+  \draw[dashed,qgray] (0,1.6) -- (2.4,1.6);
+  \node[below] at (2.4,0) {$a$};
+  \draw[thick,qdeep,->] (0.9,0) arc (0:33.7:0.9);
+  \node[right,font=\small] at (0.95,0.3) {$\theta$};
+  \node[above right,font=\small] at (1.5,0.1) {$r=\abs{z}$};
+  \node[font=\small,qgreen] at (3.0,2.1) {单位圆：$\abs{z}=1$};
+  \draw[dashed,qgray] (0,0) circle (2.88);
+\end{tikzpicture}
+\caption{复平面与极坐标：复数 $z=a+\im b$ 由模 $r$ 与辐角 $\theta$ 唯一确定。单位圆上的
+复数模长为 1，仅由相位 $\e^{\im\theta}$ 描述——量子力学中的“相位”就生活在单位圆上。}
+\label{fig:ch2-complexplane}
+\end{figure}
+
+\subsection{欧拉公式：全书最重要的桥梁}
+
+\begin{theorem}[欧拉公式]\label{thm:euler}
+对任意实数 $\theta$，
+\[
+\e^{\im\theta}=\cos\theta+\im\sin\theta .
+\]
+特别地，$\e^{\im\pi}+1=0$（欧拉恒等式）。
+\end{theorem}
+
+\begin{proof}[证明（思路：泰勒展开）]
+把指数函数、正弦、余弦在 $0$ 处的泰勒展开视为已知事实
+（高中已学过求导，这里直接引用展开式）：
+\[
+\e^{x}=1+x+\frac{x^2}{2!}+\frac{x^3}{3!}+\frac{x^4}{4!}+\frac{x^5}{5!}+\cdots,
+\]
+\[
+\cos x=1-\frac{x^2}{2!}+\frac{x^4}{4!}-\cdots,\qquad
+\sin x=x-\frac{x^3}{3!}+\frac{x^5}{5!}-\cdots .
+\]
+把 $x=\im\theta$ 代入指数展开，并按 $\im^2=-1,\ \im^3=-\im,\ \im^4=1$ 合并：
+\begin{align*}
+\e^{\im\theta}
+&=1+\im\theta+\frac{(\im\theta)^2}{2!}+\frac{(\im\theta)^3}{3!}+\frac{(\im\theta)^4}{4!}+\frac{(\im\theta)^5}{5!}+\cdots\\
+&=1+\im\theta-\frac{\theta^2}{2!}-\im\frac{\theta^3}{3!}+\frac{\theta^4}{4!}+\im\frac{\theta^5}{5!}-\cdots\\
+&=\Bigl(1-\frac{\theta^2}{2!}+\frac{\theta^4}{4!}-\cdots\Bigr)+\im\Bigl(\theta-\frac{\theta^3}{3!}+\frac{\theta^5}{5!}-\cdots\Bigr)\\
+&=\cos\theta+\im\sin\theta.
+\end{align*}
+\end{proof}
+
+由欧拉公式，任意复数可以写成指数形式
+\[
+z=r\e^{\im\theta}.
+\]
+它的威力在于：\textbf{乘法的几何意义一目了然}。若 $z_1=r_1\e^{\im\theta_1}$，
+$z_2=r_2\e^{\im\theta_2}$，则
+\[
+z_1z_2=r_1r_2\e^{\im(\theta_1+\theta_2)},
+\]
+即\textbf{模相乘、辐角相加}。由此立刻得到两个常用推论：
+\[
+\e^{\im\theta}\,\e^{-\im\theta}=1,\qquad (\e^{\im\theta})^n=\e^{\im n\theta}
+\ \text{（棣莫弗公式）}.
+\]
+
+\begin{table}[htbp]
+\centering
+\caption{复数运算的代数形式与几何意义对照}
+\label{tab:ch2-complex}
+\begin{tabular}{@{}lll@{}}
+\toprule
+运算 & 代数形式 & 几何意义 \\
+\midrule
+共轭 $z\to\conj z$ & $a+\im b\to a-\im b$ & 关于实轴反射 \\
+模 $\abs z$ & $\sqrt{a^2+b^2}$ & 到原点的距离 \\
+乘法 $z_1z_2$ & 实部虚部四则运算 & 模相乘，辐角相加 \\
+除法 $z_1/z_2$ & 乘 $\conj{z_2}/\abs{z_2}^2$ & 模相除，辐角相减 \\
+$n$ 次幂 $z^n$ & 二项式展开 & $r^n\e^{\im n\theta}$ \\
+单位根 $\wN^k$ & $\cos\frac{2\pi k}{N}+\im\sin\frac{2\pi k}{N}$ & 单位圆 $N$ 等分点 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qexample}{复数的指数形式运算}
+设 $z_1=1+\im$，$z_2=1-\im\sqrt{3}$。求：
+(1) $z_1^{8}$；(2) $\abs{z_1 z_2}$ 与 $\arg(z_1z_2)$。
+\sikao{把每个复数先化成 $r\e^{\im\theta}$，再运用“模相乘、辐角相加”与棣莫弗公式，
+避免硬算二项式展开。}
+\jiexi
+(1) $z_1=\sqrt{2}\,\e^{\im\pi/4}$，故
+\[
+z_1^{8}=\bigl(\sqrt2\bigr)^{8}\e^{\im\cdot8\cdot\pi/4}=16\,\e^{\im 2\pi}=16.
+\]
+(2) $z_2$ 的模为 $\sqrt{1^2+(\sqrt3)^2}=2$，辐角满足 $\cos\theta=\tfrac12,\ 
+\sin\theta=-\tfrac{\sqrt3}{2}$，即 $\theta=-\tfrac{\pi}{3}$，故
+$z_2=2\e^{-\im\pi/3}$。于是
+\[
+z_1z_2=\sqrt2\cdot2\,\e^{\im(\pi/4-\pi/3)}=2\sqrt2\,\e^{-\im\pi/12},
+\]
+所以 $\abs{z_1z_2}=2\sqrt2$，$\arg(z_1z_2)=-\frac{\pi}{12}$。
+\pingzhu{指数形式让乘除、乘方退化为实数运算。全书中大量出现形如
+$\e^{\im\pi/2^k}$ 的相位，熟练使用它会让推导短一半。}
+\end{qexample}
+
+\begin{qexample}{用欧拉公式推三角恒等式}
+用欧拉公式证明和角公式 $\cos(\alpha+\beta)=\cos\alpha\cos\beta-\sin\alpha\sin\beta$。
+\sikao{思路是“用指数表示三角函数，做乘法，再取实部”：$\cos\theta=\Re(\e^{\im\theta})$
+本身就是欧拉公式的推论。}
+\jiexi 由欧拉公式，
+\[
+\e^{\im(\alpha+\beta)}=\e^{\im\alpha}\e^{\im\beta}
+=(\cos\alpha+\im\sin\alpha)(\cos\beta+\im\sin\beta).
+\]
+展开右边：
+\[
+(\cos\alpha\cos\beta-\sin\alpha\sin\beta)+\im(\sin\alpha\cos\beta+\cos\alpha\sin\beta).
+\]
+两边取实部，即得 $\cos(\alpha+\beta)=\cos\alpha\cos\beta-\sin\alpha\sin\beta$；取虚部
+还顺带得到 $\sin(\alpha+\beta)=\sin\alpha\cos\beta+\cos\alpha\sin\beta$。
+\pingzhu{这种“把三角问题翻译成指数问题”的技巧，正是第 7 章量子傅里叶变换推导的
+核心手段：那里我们要计算大量单位根的和，全部靠指数形式的几何级数完成。}
+\end{qexample}
+
+\section{向量与线性空间}\label{sec:linspace}
+
+\subsection{从平面向量到抽象向量空间}
+
+高中把向量理解为“有大小有方向的量”，并学过加法（平行四边形法则）与数乘。数学上
+更本质的观点是：\textbf{只要一个集合里的元素可以相加、可以乘数，并且满足下面八条
+运算律，它就是一个向量空间}。
+
+\begin{definition}[向量空间]
+设 $V$ 是一个集合，$\mathbb K$ 是数域（本书只需 $\mathbb K=\RR$ 或 $\CC$）。若对任意
+$u,v,w\in V$ 与 $\alpha,\beta\in\mathbb K$，加法和数乘满足：
+$u+v=v+u$；$(u+v)+w=u+(v+w)$；存在零元 $0$ 使 $u+0=u$；每个 $u$ 有负元 $-u$；
+$\alpha(u+v)=\alpha u+\alpha v$；$(\alpha+\beta)u=\alpha u+\beta u$；
+$(\alpha\beta)u=\alpha(\beta u)$；$1\cdot u=u$，则称 $V$ 是 $\mathbb K$ 上的
+\textbf{向量空间}，其元素称为\textbf{向量}。
+\end{definition}
+
+本书最重要的向量空间是 $\CC^n$：$n$ 元复数列（竖排）的全体。例如一个量子比特的状态
+就活在 $\CC^2$ 中：
+\[
+\ket{\psi}=\pmat{\alpha\\ \beta},\qquad \alpha,\beta\in\CC .
+\]
+今后我们统一用竖排的\textbf{列向量}，并用 Dirac 记号 $\ket{\cdot}$ 表示。
+
+\subsection{线性组合、张成、基与维数}
+
+\begin{definition}[线性组合、张成、线性无关、基]
+设 $v_1,\dots,v_k\in V$。
+\begin{itemize}
+  \item 形如 $\sum_{i=1}^{k} c_i v_i$（$c_i\in\mathbb K$）的向量称为
+  $v_1,\dots,v_k$ 的\textbf{线性组合}；全部线性组合构成的集合记作
+  $\Span\{v_1,\dots,v_k\}$。
+  \item 若方程 $c_1v_1+\cdots+c_kv_k=0$ 只有零解 $c_1=\cdots=c_k=0$，则称
+  $v_1,\dots,v_k$\textbf{线性无关}；否则称\textbf{线性相关}。
+  \item 若一组线性无关的向量张成整个 $V$，则称它们为 $V$ 的一组\textbf{基}；
+  基中向量的个数称为 $V$ 的\textbf{维数} $\dim V$。
+\end{itemize}
+\end{definition}
+
+基的意义在于“坐标化”：任取 $V$ 的一组基 $\{\ket{e_1},\dots,\ket{e_n}\}$，每个向量
+$\ket v$ 都能\textbf{唯一}写成
+\[
+\ket v=\sum_{i=1}^{n}v_i\ket{e_i},
+\]
+系数 $(v_1,\dots,v_n)$ 就是 $\ket v$ 在这组基下的坐标。$\CC^n$ 的标准基是
+\[
+\ket{e_1}=\pmat{1\\0\\\vdots\\0},\quad \ket{e_2}=\pmat{0\\1\\\vdots\\0},\quad
+\dots,\quad \ket{e_n}=\pmat{0\\0\\\vdots\\1}.
+\]
+在量子计算中，$\CC^2$ 的标准基几乎总是写作 $\ket{0}=\pmat{1\\0}$ 与
+$\ket{1}=\pmat{0\\1}$。
+
+\begin{qexample}{线性相关性的判定}
+判断 $\CC^3$ 中向量组
+$\ket{v_1}=\pmat{1\\1\\0},\ \ket{v_2}=\pmat{0\\1\\1},\ \ket{v_3}=\pmat{2\\3\\1}$
+是否线性无关；若相关，写出一组非零系数。
+\sikao{按定义列方程 $c_1v_1+c_2v_2+c_3v_3=0$，看是否有非零解；有解即相关。}
+\jiexi 方程为
+\[
+c_1\pmat{1\\1\\0}+c_2\pmat{0\\1\\1}+c_3\pmat{2\\3\\1}
+=\pmat{c_1+2c_3\\ c_1+c_2+3c_3\\ c_2+c_3}=\pmat{0\\0\\0}.
+\]
+由第一、三行得 $c_1=-2c_3$、$c_2=-c_3$，代入第二行恒成立。取 $c_3=1$ 得
+$c_1=-2,\ c_2=-1$：即 $-2\ket{v_1}-\ket{v_2}+\ket{v_3}=0$，故线性相关。
+\pingzhu{注意到 $\ket{v_3}=2\ket{v_1}+\ket{v_2}$：第三个向量是前两个的线性组合，
+“重复信息”必导致线性相关。这个直观对理解“纠缠态不能分解”很重要（第 4 章）。}
+\end{qexample}
+
+\subsection{内积：向量的“夹角”与“长度”}
+
+平面向量有点积 $u\cdot v=\abs u\abs v\cos\theta$。推广到复向量时有一个关键改动：
+\textbf{对第一个因子取共轭}，以保证“自己与自己的内积”是正实数。
+
+\begin{definition}[复内积与范数]\label{def:inner}
+$\CC^n$ 上两个向量 $\ket u=(u_1,\dots,u_n)^\mathsf{T}$、$\ket v=(v_1,\dots,v_n)^\mathsf{T}$
+的内积定义为
+\[
+\ip{u}{v}=\sum_{i=1}^{n}\conj{u_i}\,v_i .
+\]
+向量 $\ket v$ 的\textbf{范数}（长度）为
+\[
+\norm{v}=\sqrt{\ip{v}{v}}=\sqrt{\sum_i \abs{v_i}^2}\ \ge\ 0 .
+\]
+\end{definition}
+
+内积的基本性质（由定义逐项验证即可）：
+\begin{itemize}
+  \item \textbf{共轭对称}：$\ip{u}{v}=\conj{\ip{v}{u}}$；
+  \item \textbf{第一因子线性}：$\ip{\alpha u+\beta w}{v}=\conj\alpha\ip uv+\conj\beta\ip wv$；
+  \item \textbf{第二因子线性}：$\ip{u}{\alpha v+\beta w}=\alpha\ip uv+\beta\ip uw$；
+  \item \textbf{正定性}：$\ip{v}{v}\ge0$，等号当且仅当 $\ket v=0$。
+\end{itemize}
+用 Dirac 记号，内积写作 $\braket{u}{v}$：$\bra u$ 是行向量（列向量取共轭转置），
+$\ket v$ 是列向量，$\braket{u}{v}$ 就是矩阵乘法“行乘列”得到的数。三种记号
+$\ip uv=\braket{u}{v}=u^\dagger v$ 完全是一回事。
+
+\begin{theorem}[Cauchy--Schwarz 不等式]\label{thm:cs}
+对任意 $\ket u,\ket v\in\CC^n$，
+\[
+\abs{\braket{u}{v}}\le\norm{u}\,\norm{v},
+\]
+等号成立当且仅当 $\ket u$ 与 $\ket v$ 成比例（线性相关）。
+\end{theorem}
+
+\begin{proof}
+若 $\ket v=0$ 显然成立。设 $\ket v\neq0$。思路：把 $\ket u$ 向 $\ket v$ 的方向
+“分解”，令
+\[
+\ket{w}=\ket u-\frac{\braket{v}{u}}{\ip{v}{v}}\ket v,
+\]
+直接验算 $\braket{v}{w}=\braket{v}{u}-\frac{\braket{v}{u}}{\ip{v}{v}}\ip{v}{v}=0$，
+即 $\ket w\perp\ket v$。于是由勾股定理（对复内积同样成立）：
+\[
+\norm{u}^2=\norm{w}^2+\abs{\frac{\braket{v}{u}}{\ip{v}{v}}}^2\norm{v}^2
+\ge \frac{\abs{\braket{v}{u}}^2}{\norm{v}^2},
+\]
+两边同乘 $\norm v^2$ 再开方即得 $\abs{\braket{u}{v}}\le\norm u\norm v$。等号成立
+当且仅当 $\ket w=0$，即 $\ket u=\frac{\braket{v}{u}}{\ip{v}{v}}\ket v$，二者成比例。
+\end{proof}
+
+\begin{definition}[正交与规范正交基]
+若 $\braket{u}{v}=0$，称 $\ket u$ 与 $\ket v$\textbf{正交}，记 $\ket u\perp\ket v$。
+若一组基 $\{\ket{e_i}\}$ 满足 $\braket{e_i}{e_j}=\delta_{ij}$
+（两两正交且范数均为 1），则称为\textbf{规范正交基}（简写 ONB）。
+\end{definition}
+
+规范正交基之所以好用，是因为坐标公式极其简单：若 $\ket v=\sum_i v_i\ket{e_i}$，则
+\[
+v_i=\braket{e_i}{v},
+\]
+即“坐标 = 与基向量的内积”。这正是第 3 章“测量概率 = 内积模方”的数学根源。
+
+\begin{qexample}{Gram--Schmidt 正交化}
+把 $\CC^2$ 中向量组 $\ket{v_1}=\pmat{1\\1},\ \ket{v_2}=\pmat{1\\0}$ 化为一组规范
+正交基。
+\sikao{先让 $\ket{e_1}$ 与 $\ket{v_1}$ 同向，再从 $\ket{v_2}$ 中减去它在
+$\ket{e_1}$ 方向上的投影，剩下的必然与 $\ket{e_1}$ 正交。}
+\jiexi
+第一步（归一化）：$\norm{v_1}=\sqrt2$，取 $\ket{e_1}=\frac{1}{\sqrt2}\pmat{1\\1}$。
+第二步（去投影）：$\ket{v_2}$ 在 $\ket{e_1}$ 上的投影为
+\[
+\braket{e_1}{v_2}\ket{e_1}=\frac{1}{\sqrt2}\cdot\frac{1}{\sqrt2}\pmat{1\\1}
+=\pmat{1/2\\1/2},
+\]
+余量为 $\ket{w}=\ket{v_2}-\pmat{1/2\\1/2}=\pmat{1/2\\-1/2}$，验证
+$\braket{e_1}{w}=\frac{1}{\sqrt2}(\frac12-\frac12)=0$。归一化得
+$\ket{e_2}=\frac{1}{\sqrt2}\pmat{1\\-1}$。
+\pingzhu{结果 $\{\ket{+},\ket{-}\}$ 正是量子计算中最常用的另一组基（Hadamard 基）。
+本例说明 Gram--Schmidt 的几何本质是“逐方向做正交投影再剔除”。}
+\end{qexample}
+
+\section{矩阵与线性变换}\label{sec:matrix}
+
+\subsection{矩阵运算回顾}
+
+一个 $m\times n$ 矩阵 $A=(a_{ij})$ 可以理解为“把 $\CC^n$ 的向量送到 $\CC^m$ 的
+线性变换”。矩阵乘法 $(AB)_{ij}=\sum_k a_{ik}b_{kj}$ 对应变换的复合。常用记号：
+\begin{itemize}
+  \item \textbf{转置} $\transp{A}$：$(A^\mathsf T)_{ij}=a_{ji}$；
+  \item \textbf{共轭转置} $\adj{A}$（也称伴随/Hermitian 共轭）：先转置再取复共轭，
+  $(\adj{A})_{ij}=\conj{a_{ji}}$；
+  \item 若 $\adj{A}=A$，称 $A$ 为 \textbf{Hermitian} 矩阵（自伴）；
+  \item 若 $\adj{A}A=A\adj{A}=\Id$，即 $\adj{A}=A^{-1}$，称 $A$ 为\textbf{酉矩阵}
+  （实情形即正交矩阵）。
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{矩阵运算的常用性质}
+\label{tab:ch2-matrix}
+\begin{tabular}{@{}ll@{}}
+\toprule
+性质 & 说明 \\
+\midrule
+$(AB)C=A(BC)$ & 结合律；但一般 $AB\neq BA$（不可交换） \\
+$\transp{(AB)}=\transp{B}\transp{A}$ & 转置反序 \\
+$\adj{(AB)}=\adj{B}\adj{A}$ & 共轭转置反序 \\
+$\adj{(\adj{A})}=A$ & 两次共轭转置还原 \\
+$\det(AB)=\det A\,\det B$ & 行列式乘法 \\
+$\det(\adj{A})=\conj{\det A}$ & 行列式与共轭 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{迹}
+
+\begin{definition}[迹]
+方阵 $A$ 的\textbf{迹}是主对角线元素之和：
+\[
+\Tr(A)=\sum_{i}a_{ii} .
+\]
+\end{definition}
+
+\begin{proposition}[迹的循环性]\label{prop:trace-cyclic}
+对任意可相乘的矩阵 $A,B$，$\Tr(AB)=\Tr(BA)$。
+\end{proposition}
+
+\begin{proof}
+直接按定义展开：
+\[
+\Tr(AB)=\sum_i (AB)_{ii}=\sum_i\sum_k a_{ik}b_{ki}
+=\sum_k\sum_i b_{ki}a_{ik}=\sum_k (BA)_{kk}=\Tr(BA).
+\]
+中间一步只是交换了两个有限求和的次序。
+\end{proof}
+
+\begin{corollary}
+$\Tr(ABC)=\Tr(CAB)=\Tr(BCA)$（循环挪动任意多个因子）。
+\end{corollary}
+
+\subsection{特征值与特征向量、谱分解}
+
+\begin{definition}[特征值问题]
+若方阵 $A$ 与非零向量 $\ket v$ 满足
+\[
+A\ket v=\lambda\ket v,\qquad \lambda\in\CC,
+\]
+则称 $\lambda$ 为 $A$ 的\textbf{特征值}，$\ket v$ 为对应的\textbf{特征向量}。方程
+$\det(A-\lambda\Id)=0$ 称为\textbf{特征方程}，其左端是 $\lambda$ 的 $n$ 次多项式。
+\end{definition}
+
+\begin{theorem}[正规矩阵的谱定理]\label{thm:spectral}
+设 $A$ 是 $n\times n$ 矩阵，满足 $\adj{A}A=A\adj{A}$（这样的矩阵称为\textbf{正规矩阵}；
+Hermitian 矩阵与酉矩阵都是正规矩阵）。则存在一组规范正交基
+$\{\ket{u_1},\dots,\ket{u_n}\}$，它们由 $A$ 的特征向量组成，且
+\[
+A=\sum_{i=1}^{n}\lambda_i\proj{u_i},
+\]
+其中 $\lambda_i$ 为对应的特征值。此式称为 $A$ 的\textbf{谱分解}。
+\end{theorem}
+
+证明涉及多项式与不变子空间，这里略去，本书只需熟练使用结论。谱分解的物理意义
+至关重要：\emph{任何可观测量（Hermitian 算符）都可以按其特征向量“拆开”}，而测量
+正是按照这个拆开方式进行的（第 3 章）。
+
+\begin{proposition}[Hermitian 矩阵的两条性质]\label{prop:hermitian}
+设 $A$ 为 Hermitian 矩阵。则 (1) 其特征值全为实数；(2) 不同特征值的特征向量正交。
+\end{proposition}
+
+\begin{proof}
+(1) 设 $A\ket v=\lambda\ket v$。在 $\braket{v}{Av}=\lambda\ip{v}{v}$ 中，左边等于
+$\braket{Av}{v}$ 的共轭（因 $\adj A=A$），即 $\conj\lambda\ip vv$，故
+$\lambda=\conj\lambda$，$\lambda\in\RR$。
+(2) 设 $A\ket{u_1}=\lambda_1\ket{u_1}$、$A\ket{u_2}=\lambda_2\ket{u_2}$ 且
+$\lambda_1\neq\lambda_2$。由
+\[
+\lambda_1\braket{u_1}{u_2}=\braket{Au_1}{u_2}=\braket{u_1}{Au_2}
+=\lambda_2\braket{u_1}{u_2},
+\]
+得 $(\lambda_1-\lambda_2)\braket{u_1}{u_2}=0$，故 $\braket{u_1}{u_2}=0$。
+\end{proof}
+
+\subsection{酉矩阵：量子力学的演化算符}
+
+\begin{proposition}[酉矩阵保内积]\label{prop:unitary}
+设 $U$ 为酉矩阵，则对任意 $\ket u,\ket v$：
+\[
+\braket{Uu}{Uv}=\braket{u}{v},\qquad \norm{Uv}=\norm{v}.
+\]
+\end{proposition}
+
+\begin{proof}
+$\braket{Uu}{Uv}=(Uu)^\dagger(Uv)=u^\dagger U^\dagger U\,v=u^\dagger v=\braket{u}{v}$。
+取 $u=v$ 即得范数不变。
+\end{proof}
+
+“酉 = 保长度、保角度”是量子门的定义性质：量子态的演化必须是酉的，否则概率
+总和不为 1。第 5 章将把所有量子门都写成一个具体的酉矩阵。
+
+\begin{qexample}{Pauli 矩阵的特征值与特征向量}
+求 $\Z=\pmat{1&0\\0&-1}$ 的特征值与特征向量，并写出谱分解。
+\sikao{$\Z$ 是对角阵，特征值直接读出；特征向量按定义解方程即可。}
+\jiexi 特征方程为 $\det(\Z-\lambda\Id)=(1-\lambda)(-1-\lambda)=0$，特征值为
+$\lambda_1=1$、$\lambda_2=-1$。解 $\Z\ket v=\ket v$ 得 $\ket{v_1}=\pmat{1\\0}
+=\ket0$；解 $\Z\ket v=-\ket v$ 得 $\ket{v_2}=\pmat{0\\1}=\ket1$。谱分解为
+\[
+\Z=1\cdot\proj{0}+(-1)\cdot\proj{1}
+=\pmat{1&0\\0&0}-\pmat{0&0\\0&1}.
+\]
+\pingzhu{这是全书第一处“测量”的数学原型：第 3 章测量 $\Z$ 时，结果只能是特征值
+$\pm1$，得到结果后的状态坍缩到对应特征向量 $\ket0$ 或 $\ket1$，概率由内积模方
+给出。一切测量理论都是谱分解的展开。}
+\end{qexample}
+
+\begin{qexample}{酉矩阵的验证与逆}
+验证 $U=\frac{1}{\sqrt2}\pmat{1&1\\1&-1}$（这就是 Hadamard 矩阵 $\Hh$）是酉矩阵，
+并求其逆。
+\sikao{只需计算 $\adj{U}U$ 是否为 $\Id$；对酉矩阵逆就是共轭转置。}
+\jiexi 此矩阵是实对称的，$\adj U=U$，故
+\[
+\adj{U}U=U^2=\frac12\pmat{1&1\\1&-1}\pmat{1&1\\1&-1}
+=\frac12\pmat{2&0\\0&2}=\Id .
+\]
+所以 $U$ 是酉矩阵，且 $U^{-1}=\adj U=U$。
+\pingzhu{$\Hh$ 满足 $\Hh^2=\Id$，作用两次回到原状，这解释了第 5 章中
+“$H$ 门以自身为逆”。}
+\end{qexample}
+
+\subsection{投影算符}
+
+若 $\ket v$ 是单位向量，则
+\[
+P=\proj{v}
+\]
+把任意向量 $\ket u$ 映到它在 $\ket v$ 方向上的投影：$P\ket u=\braket{v}{u}\ket v$。
+投影算符的两条特征性质是
+\[
+P^2=P\qquad\text{（幂等）},\qquad \adj P=P\qquad\text{（Hermitian）}.
+\]
+反过来，任何满足这两条的矩阵都是（到其值域上的）投影。投影的特征值只能是 $0$ 或
+$1$（因为 $\lambda^2=\lambda$），这使它天然适合描述“是/否”型的测量结果。
+
+\section{张量积：把两个系统合成一个大系统}\label{sec:tensor}
+
+\subsection{定义与记号}
+
+量子力学的合成规则是：\emph{两个系统的状态空间不是“并”，而是“张量积”}。一个量子
+比特的态空间是 $\CC^2$，两个量子比特的态空间是 $\CC^2\ot\CC^2=\CC^4$，$n$ 个量子
+比特则是 $(\CC^2)^{\ot n}=\CC^{2^n}$——维数随比特数\textbf{指数增长}，这是量子计算
+威力的几何根源。
+
+\begin{definition}[向量与矩阵的张量积]
+设 $A=(a_{ij})$ 为 $m\times n$ 矩阵，$B$ 为 $p\times q$ 矩阵。定义
+$A\ot B$ 为 $mp\times nq$ 的\textbf{分块矩阵}：
+\[
+A\ot B=\pmat{
+a_{11}B & a_{12}B & \cdots & a_{1n}B\\
+a_{21}B & a_{22}B & \cdots & a_{2n}B\\
+\vdots & \vdots & \ddots & \vdots\\
+a_{m1}B & a_{m2}B & \cdots & a_{mn}B}.
+\]
+向量的张量积是矩阵张量积的特例（列向量是 $n\times1$ 矩阵）。
+\end{definition}
+
+例如两个量子比特的基向量：
+\[
+\ket{0}\ot\ket{1}=\pmat{1\\0}\ot\pmat{0\\1}=\pmat{0\\1\\0\\0}
+=\ket{01},
+\]
+其中 $\ket{01}$ 是“第一比特为 0、第二比特为 1”的简写。一般约定第 $i$ 个量子比特
+对应“第 $i$ 位”，基向量的顺序按二进制递增排列：
+$\ket{00},\ket{01},\ket{10},\ket{11}$。
+
+\begin{proposition}[张量积的运算性质]\label{prop:tensor}
+设各矩阵维数可乘，则
+\begin{enumerate}
+  \item 结合性：$(A\ot B)\ot C=A\ot(B\ot C)$；
+  \item 混合乘积：$(A\ot B)(C\ot D)=(AC)\ot(BD)$；
+  \item 分配律：$A\ot(B+C)=A\ot B+A\ot C$；
+  \item 共轭转置：$\adj{(A\ot B)}=\adj A\ot\adj B$。
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}[证明（以第 2 条为例，其余仿此）]
+设 $A$ 是 $m\times n$、$B$ 是 $p\times q$、$C$ 是 $n\times r$、$D$ 是 $q\times s$。
+两边都是 $mp\times rs$ 矩阵。左边第 $(iP)$ 行、$(jQ)$ 列（$P,Q$ 为分块指标）的元素是
+$A\ot B$ 第 $iP$ 行与 $C\ot D$ 第 $jQ$ 列之积：
+\[
+\bigl[(A\ot B)(C\ot D)\bigr]_{iP,jQ}
+=\sum_{k,R} a_{ik}b_{PR}\,c_{kj}d_{RQ}
+=\Bigl(\sum_k a_{ik}c_{kj}\Bigr)\Bigl(\sum_R b_{PR}d_{RQ}\Bigr)
+=(AC)_{ij}(BD)_{PQ}.
+\]
+这正是 $AC\ot BD$ 在相应位置的元素。
+\end{proof}
+
+\begin{qexample}{张量积的具体计算}
+计算 $(I\ot H)(\ket0\ot\ket0)$，其中 $I=\pmat{1&0\\0&1}$、$H=\frac1{\sqrt2}
+\pmat{1&1\\1&-1}$。
+\sikao{两种做法：一是先算矩阵张量积再乘向量；二是利用性质 2 分部计算
+$I\ket0\ot H\ket0$，后者更省力。}
+\jiexi 用性质 2：
+\[
+(I\ot H)(\ket0\ot\ket0)=(I\ket0)\ot(H\ket0).
+\]
+而 $I\ket0=\ket0$，$H\ket0=\frac1{\sqrt2}(\ket0+\ket1)=\ket{+}$，故
+\[
+(I\ot H)\ket{00}=\ket0\ot\ket{+}=\frac1{\sqrt2}(\ket{00}+\ket{01}).
+\]
+\pingzhu{直接算 $4\times4$ 矩阵 $I\ot H$ 再乘 $\ket{00}$ 会得到同样结果，但分部
+计算清楚地表达了物理含义：“第一比特不动，第二比特过 $H$ 门”。今后读电路图、
+算电路作用，都按“逐比特分部”进行。}
+\end{qexample}
+
+\begin{qnotice}{张量积与“乘积态”}
+并非 $\CC^4$ 中的每个向量都能写成 $\ket a\ot\ket b$ 的形式。例如
+$\ket{\Phi^+}=\frac1{\sqrt2}(\ket{00}+\ket{11})$ 若可分解，设其等于
+$(\alpha_0\ket0+\alpha_1\ket1)\ot(\beta_0\ket0+\beta_1\ket1)$，展开后比较系数：
+$\alpha_1\beta_1=\frac1{\sqrt2}$ 但 $\alpha_0\beta_1=0$、$\alpha_1\beta_0=0$，矛盾。
+这种\textbf{不能分解}的态就是纠缠态，是第 4 章的主角。
+\end{qnotice}
+
+\section{概率论基础}\label{sec:probability}
+
+\subsection{概率公理、条件概率与贝叶斯公式}
+
+一个\textbf{随机试验}的所有可能结果构成\textbf{样本空间} $\Omega$；$\Omega$ 的
+（满足一定条件的）子集称为\textbf{事件}。概率 $\Prb$ 满足三条公理：
+
+\begin{axiom}[概率公理]
+(1) \textbf{非负性}：对任意事件 $A$，$\Prb(A)\ge0$；
+(2) \textbf{规范性}：$\Prb(\Omega)=1$；
+(3) \textbf{可加性}：若 $A,B$ 互斥（$A\cap B=\varnothing$），则
+$\Prb(A\cup B)=\Prb(A)+\Prb(B)$。
+\end{axiom}
+
+由公理可推出：$\Prb(\bar A)=1-\Prb(A)$；$A\subset B$ 时 $\Prb(A)\le\Prb(B)$；
+一般地 $\Prb(A\cup B)=\Prb(A)+\Prb(B)-\Prb(A\cap B)$。
+
+\begin{definition}[条件概率与贝叶斯公式]
+已知事件 $B$ 发生（$\Prb(B)>0$）的条件下 $A$ 发生的概率为
+\[
+\Prb(A|B)=\frac{\Prb(A\cap B)}{\Prb(B)} .
+\]
+由此得乘法公式 $\Prb(A\cap B)=\Prb(A|B)\Prb(B)$。若样本空间被互斥事件
+$B_1,\dots,B_n$ 分割，则全概率公式
+\[
+\Prb(A)=\sum_{i}\Prb(A|B_i)\Prb(B_i),
+\]
+以及贝叶斯公式
+\[
+\Prb(B_i|A)=\frac{\Prb(A|B_i)\Prb(B_i)}{\sum_{j}\Prb(A|B_j)\Prb(B_j)} .
+\]
+\end{definition}
+
+\begin{qexample}{贝叶斯公式：疾病检测}
+某种疾病在人群中的发病率是 $0.1\%$。检测方法对患病者的检出率为 $99\%$，对健康者的
+误报率为 $2\%$。某人检测结果为阳性，问他真正患病的概率是多少？
+\sikao{“检出率 99\%”不等于“阳性即患病”。用贝叶斯公式把问题翻译为：阳性条件下
+患病的概率。先设事件，再代公式。}
+\jiexi 设 $D$=患病，$+$=检测阳性。已知 $\Prb(D)=0.001$，
+$\Prb(+|D)=0.99$，$\Prb(+|\bar D)=0.02$。由贝叶斯公式：
+\[
+\Prb(D|+)=\frac{\Prb(+|D)\Prb(D)}{\Prb(+|D)\Prb(D)+\Prb(+|\bar D)\Prb(\bar D)}
+=\frac{0.99\times0.001}{0.99\times0.001+0.02\times0.999}
+\approx 4.7\% .
+\]
+\pingzhu{直觉与结果相差甚远的原因：患病基数太小。思考方式的教训是——\emph{把
+“先验”$\Prb(D)$ 与“似然”$\Prb(+|D)$ 分开，再用贝叶斯公式组合}。第 10 章密度
+矩阵的 Bayes 更新、量子态的层析推断都延续这一思路。}
+\end{qexample}
+
+\subsection{随机变量、期望与方差}
+
+\begin{definition}[期望与方差]
+设随机变量 $X$ 取值 $x_i$ 的概率为 $p_i$（离散情形）。其\textbf{期望}（均值）为
+\[
+\Exp{X}=\sum_i x_i p_i,
+\]
+\textbf{方差}为
+\[
+\Var{X}=\Exp{\bigl(X-\Exp{X}\bigr)^2}=\Exp{X^2}-\bigl(\Exp{X}\bigr)^2,
+\]
+标准差为 $\sigma=\sqrt{\Var X}$。
+\end{definition}
+
+期望最重要的性质是\textbf{线性性}：$\Exp{aX+bY}=a\Exp X+b\Exp Y$，对任何随机变量
+（包括不独立的）都成立；而方差只在不独立时出现交叉项。证明由定义直接可得。
+
+两个常用分布（量子测量统计中反复出现）：
+\begin{itemize}
+  \item \textbf{伯努利分布}：$X\in\{0,1\}$，$\Prb(X=1)=p$。则 $\Exp X=p$，
+  $\Var X=p(1-p)$。
+  \item \textbf{二项分布}：$n$ 次独立重复伯努利试验中“1”的个数 $B\sim
+  \mathrm{Bin}(n,p)$。则
+  \[
+  \Prb(B=k)=\binom{n}{k}p^{k}(1-p)^{n-k},\qquad \Exp B=np,\quad \Var B=np(1-p).
+  \]
+\end{itemize}
+
+\begin{qexample}{重复测量量子比特的统计}
+设某量子比特测量得到 $1$ 的概率为 $p=\tfrac34$。将同一制备重复 $n=100$ 次，求测得
+“1”的次数的期望与标准差。
+\sikao{独立重复的伯努利试验构成二项分布，直接套公式。}
+\jiexi 次数 $B\sim\mathrm{Bin}(100,\tfrac34)$，故
+\[
+\Exp B=100\times\frac34=75,\qquad
+\sigma=\sqrt{100\times\frac34\times\frac14}=\sqrt{18.75}\approx4.33 .
+\]
+\pingzhu{结果是“大约 $75\pm4.3$ 次”。实验上正是通过这种重复测量统计频率来估计
+概率幅的模方；频率的波动幅度随 $\sqrt n$ 减小，这就是大数定律的直观：样本越多，
+频率越稳定。第 3 章测量公设的“概率解释”就建立在这一统计规律之上。}
+\end{qexample}
+
+\section{增长阶与 $\OO$ 记号}\label{sec:bigo}
+
+\subsection{三个渐近记号}
+
+\begin{definition}[$\bigO,\Omega,\Theta$]
+设 $f,g$ 为取正值的函数。
+\begin{itemize}
+  \item $f(n)=\bigO{g(n)}$：存在 $c>0,n_0$ 使 $n\ge n_0$ 时 $f(n)\le c\,g(n)$
+  （$f$ 的增长不快于 $g$）；
+  \item $f(n)=\Omega(g(n))$：存在 $c>0,n_0$ 使 $n\ge n_0$ 时 $f(n)\ge c\,g(n)$
+  （$f$ 的增长不慢于 $g$）；
+  \item $f(n)=\Theta(g(n))$：两者同时成立（增长同阶）。
+\end{itemize}
+\end{definition}
+
+\begin{qexample}{增长阶比较}
+比较 $f(n)=n^{10}$ 与 $g(n)=2^{n/2}$：证明 $f(n)=\bigO{g(n)}$，并求最小的整数
+$n$ 使 $g(n)\ge f(n)$（可用对数估计）。
+\sikao{指数与多项式比较，取对数最有效：比较 $10\ln n$ 与 $\frac n2\ln2$。}
+\jiexi 需比较 $10\ln n$ 与 $0.3466n$。函数 $h(n)=\frac{\ln n}{n}$ 在 $n\to\infty$
+时趋于 0（可用洛必达法则），故 $10\ln n=\bigO{0.3466n}$，即 $n^{10}=\bigO{2^{n/2}}$。
+数值试算：$n=100$ 时 $10\ln100\approx46.05$，$0.3466\times100=34.66$，仍不够；$n=150$
+时 $10\ln150\approx50.1$，$0.3466\times150\approx52.0$，已超过。故从 $n\approx150$
+起 $2^{n/2}\ge n^{10}$。
+\pingzhu{“任何多项式最终输给任何指数”，但转折点可能很远（本例在 $n\approx150$）。
+这就是为什么 Shor 算法的多项式加速在实用上意义重大：大整数分解对应
+$n\sim2048$ 的规模，早已越过转折点。}
+\end{qexample}
+
+常见增长阶由慢到快：
+\[
+1\ \prec\ \log n\ \prec\ \sqrt n\ \prec\ n\ \prec\ n\log n\ \prec\ n^2\ \prec\ \cdots
+\ \prec\ 2^{n}\ \prec\ n! .
+\]
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.75\textwidth,height=5cm,
+  xlabel={$n$},ylabel={函数值（对数刻度）},ymode=log,
+  legend pos=north west,grid=major,font=\small,xmin=2,xmax=60]
+  \addplot[thick,qblue,domain=2:60] {x};
+  \addlegendentry{$n$}
+  \addplot[thick,qgreen,domain=2:60] {x*ln(x)};
+  \addlegendentry{$n\log n$}
+  \addplot[thick,qorange,domain=2:60] {x^2};
+  \addlegendentry{$n^2$}
+  \addplot[thick,qred,domain=2:60] {2^x};
+  \addlegendentry{$2^n$}
+\end{axis}
+\end{tikzpicture}
+\caption{对数坐标下常见增长阶的对比：直线斜率反映增长快慢，$2^n$ 的斜率最大，
+增长最快。}
+\label{fig:ch2-growth}
+\end{figure}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 复数：$z=a+\im b=r\e^{\im\theta}$；欧拉公式 $\e^{\im\theta}=\cos\theta+
+  \im\sin\theta$ 是桥梁；乘法 = 模相乘、辐角相加。
+  \item 向量空间：$\CC^n$ 上内积 $\ip uv=\sum\conj{u_i}v_i$，范数
+  $\norm v=\sqrt{\ip vv}$；Cauchy--Schwarz 不等式；规范正交基下坐标=内积。
+  \item 矩阵：共轭转置、迹（循环性）、特征值与谱分解；Hermitian 特征值实、特征向量
+  正交；酉矩阵保内积保范数；投影算符 $P^2=P$、$P^\dagger=P$。
+  \item 张量积：$(A\ot B)(C\ot D)=AC\ot BD$；$n$ 比特空间维数 $2^n$；不可分解的态
+  是纠缠态。
+  \item 概率：三公理、条件概率、全概率与贝叶斯公式；期望线性性；
+  $\mathrm{Bin}(n,p)$ 的期望 $np$、方差 $np(1-p)$。
+  \item 增长阶：$\bigO/\Omega/\Theta$；多项式 $<$ 指数，转折点可能很远但必然存在。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 把 $z=\frac{1+\im}{1-\im}$ 化为 $a+\im b$ 形式，并求 $\abs z$ 与 $\arg z$。
+\item 用欧拉公式求 $\e^{\im\pi/4}$ 的实部与虚部；再用它验证
+$\bigl(\e^{\im\pi/4}\bigr)^8=1$。
+\item 验证 $\CC^2$ 中 $\ket{+}=\frac1{\sqrt2}(\ket0+\ket1)$ 与
+$\ket{-}=\frac1{\sqrt2}(\ket0-\ket1)$ 构成规范正交基，并写出
+$\ket v=\pmat{1\\2}$ 在这组基下的坐标。
+\item 设 $A=\pmat{0&1\\1&0}$。求其特征值与特征向量；验证特征向量正交；写出谱分解。
+\item 证明：若 $U$ 是酉矩阵，则其所有特征值 $\lambda$ 满足 $\abs\lambda=1$
+（提示：$U\ket v=\lambda\ket v$ 两边取范数）。
+\item 计算 $(\Hh\ot\Hh)(\ket{0}\ot\ket{1})$，并说明结果与
+$(\Hh\ket0)\ot(\Hh\ket1)$ 一致。
+\item 某城市有两家出租车公司：甲占 $85\%$ 的车，乙占 $15\%$。目击者指认肇事车属于
+乙公司，而测试表明目击者夜间辨色正确率为 $80\%$。求肇事车确实属于乙公司的概率。
+\item 求 $\mathrm{Bin}(n,p)$ 的期望与方差（提示：$B=X_1+\cdots+X_n$，$X_i$ 独立同
+分布于伯努利分布）。
+\item 证明：$\log(n!)=\bigO{n\log n}$（提示：$n!\le n^n$）。
+\item （思考题）证明投影算符 $P$ 的特征值只能是 $0$ 或 $1$，并由此说明
+$\Tr(P)=\rank(P)$。
+\end{enumerate}

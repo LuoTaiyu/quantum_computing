@@ -1,0 +1,18 @@
+# 编译中间产物
+*.aux
+*.log
+*.out
+*.toc
+*.fdb_latexmk
+*.fls
+*.xdv
+*.synctex.gz
+*.bbl
+*.blg
+
+# 本地 TeX 发行版（体积巨大，不入库）
+texlive/
+.tinytex/
+
+# 编译生成的 PDF（成品 PDF 在仓库根目录单独维护）
+src/main.pdf

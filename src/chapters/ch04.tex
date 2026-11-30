@@ -1,0 +1,896 @@
+% ======================================================================
+% 第 4 章 多量子比特：纠缠、隐形传态与不可克隆
+% ======================================================================
+\chapter{多量子比特：纠缠、隐形传态与不可克隆}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 写出 $n$ 量子比特空间的基与二进制排序约定，感受 $2^n$ 维的指数增长；
+  \item 判别一个两比特态是乘积态还是纠缠态，并完整证明 $\ket{\Phi^+}$ 不可分解；
+  \item 推导部分测量的概率公式与剩余态坍缩规则，解释贝尔态部分测量的“超距坍缩”；
+  \item 列出四个贝尔态与制备电路，推导 CHSH 不等式的经典上界 $2$ 与量子值 $2\sqrt2$，
+  并论证“非定域性 $\ne$ 超光速通信”；
+  \item 完整证明不可克隆定理（含带辅助系统的一般形式）；
+  \item 逐步推导量子隐形传态与超密编码协议，并解释经典通信为何不可省。
+\end{itemize}
+\end{goals}
+
+一个量子比特是一个二维向量；$n$ 个量子比特合在一起是什么？答案不是“$n$ 个独立的二维
+向量”，而是第 2 章张量积给出的一个 $2^n$ 维向量。本章进入多量子比特的世界，并聚焦其中
+最反直觉、也最有用的现象：\textbf{纠缠}。我们先学会描述多比特状态（\ref{sec:ch4-tensor}
+节），再学会判别纠缠（\ref{sec:ch4-entangled} 节）与测量纠缠态（\ref{sec:ch4-partial}
+节）；随后用贝尔态与 CHSH 不等式直面纠缠带来的“非定域性”争论（\ref{sec:ch4-bell} 节）；
+最后用三条定理和两个协议收尾：不可克隆定理（\ref{sec:ch4-noclone} 节）划出量子信息
+“不能做什么”的边界，而隐形传态（\ref{sec:ch4-teleport} 节）与超密编码
+（\ref{sec:ch4-dense} 节）展示纠缠“能做什么”——它们是全书后续所有协议（量子密码、纠错、
+分布式量子计算）的原型。
+
+\section{复合系统与张量积}\label{sec:ch4-tensor}
+
+\subsection{记号回顾与基的排序约定}
+
+第 2 章 \ref{sec:tensor} 节建立了张量积：两个量子比特的状态空间是
+$\CC^2\ot\CC^2=\CC^4$，基向量按“第一个比特的取值写在前（高位）”的约定排成
+\[
+\ket{00},\ \ket{01},\ \ket{10},\ \ket{11},
+\]
+其中 $\ket{xy}=\ket{x}\ot\ket{y}$。一般地，$n$ 个量子比特的状态空间是
+\[
+\underbrace{\CC^2\ot\CC^2\ot\cdots\ot\CC^2}_{n\text{ 个}}=\CC^{2^n},
+\]
+其计算基为 $\bigl\{\ket{x}:x\in\{0,1\}^n\bigr\}$，即所有 $n$ 位二进制串对应的态。约定：
+\textbf{第 $i$ 个量子比特对应二进制串的左起第 $i$ 位}（第 1 个比特是最高位），基向量的
+排列顺序按二进制串的数值\textbf{递增}：
+\[
+\ket{0\cdots00},\ \ket{0\cdots01},\ \ket{0\cdots10},\ \ldots,\ \ket{1\cdots11}.
+\]
+简写时把二进制串换成十进制数：$\ket{j}$ 表示 $j$ 的 $n$ 位二进制表示所对应的基态，如
+$n=3$ 时 $\ket5=\ket{101}=\ket1\ot\ket0\ot\ket1$。
+
+\begin{definition}[$n$ 量子比特态]
+一个 $n$ 量子比特状态是 $\CC^{2^n}$ 中的单位向量
+\[
+\ket{\psi}=\sum_{x\in\{0,1\}^n}\alpha_x\ket{x},\qquad
+\sum_x \abs{\alpha_x}^2=1 .
+\]
+\end{definition}
+
+维数的指数增长值得停下来感受一下。$n=10$ 时基向量有 $2^{10}=1024$ 个；$n=20$ 时约
+$10^6$ 个；$n=30$ 时约 $10^9$ 个；$n=100$ 时 $2^{100}\approx1.27\times10^{30}$ 个；
+$n=300$ 时 $2^{300}\approx2\times10^{90}$ 个，\emph{比可观测宇宙中的原子总数（约
+$10^{80}$）还多}。换句话说：\emph{完整写出一个 $300$ 比特的量子态，需要宇宙里每个原子
+帮忙记一个数都不够}。这就是第 1 章说的“量子态用 $n$ 个比特编码 $2^n$ 个概率幅”的具体
+算术。当然，这不意味着量子计算机能“免费”输出指数多的信息——第 3 章说过，每次测量最多
+读出 $n$ 比特；指数多的概率幅只能被\textbf{操纵}与\textbf{干涉}，很难被直接读出。如何
+在“操纵”与“读出”之间榨出优势，正是第 6--9 章的主题。
+
+\section{乘积态与纠缠态}\label{sec:ch4-entangled}
+
+\subsection{定义与判别方法}
+
+\begin{definition}[乘积态与纠缠态]
+设 $\ket\psi$ 为两（或多）量子比特状态。若存在单比特态 $\ket a,\ket b$ 使
+\[
+\ket{\psi}=\ket a\ot\ket b,
+\]
+则称 $\ket\psi$ 为\textbf{乘积态}（可分态）。否则称 $\ket\psi$ 为\textbf{纠缠态}
+（entangled state）。
+\end{definition}
+
+乘积态就是“各过各的”状态：$\ket{+}\ket{-}=\half(\ket{00}-\ket{01}+\ket{10}-\ket{11})$
+里，第一个比特的状态是 $\ket+$、第二个比特是 $\ket-$，互不牵连。纠缠态则是“剪不断”
+的状态：两个比特合在一起才是一个完整的量子态，单独看任何一个都不是确定的状态。
+
+如何判别？对两比特态 $\ket\psi=\sum_{j,k=0}^{1}a_{jk}\ket{jk}$，把四个系数排成
+$2\times2$ 矩阵
+\[
+A=\pmat{a_{00}&a_{01}\\a_{10}&a_{11}} .
+\]
+若 $\ket\psi=\ket a\ot\ket b$，其中 $\ket a=\alpha_0\ket0+\alpha_1\ket1$、
+$\ket b=\beta_0\ket0+\beta_1\ket1$，则
+\[
+a_{jk}=\alpha_j\beta_k,
+\]
+即 $A$ 的每个元素都是“第 $j$ 行的数乘第 $k$ 列的数”——这正是第 2 章外积的结构。回忆：
+这种矩阵的秩为 $1$（或 $0$）。对 $2\times2$ 矩阵，秩 $\le1$ 当且仅当行列式为零：
+
+\begin{proposition}[两比特乘积态的系数判据]\label{prop:ch4-product-criterion}
+$\ket\psi=\sum_{jk}a_{jk}\ket{jk}$ 是乘积态，当且仅当
+\[
+a_{00}a_{11}=a_{01}a_{10} .
+\]
+\end{proposition}
+
+\begin{proof}
+（$\Rightarrow$）若 $a_{jk}=\alpha_j\beta_k$，则
+$a_{00}a_{11}=\alpha_0\beta_0\alpha_1\beta_1=\alpha_0\beta_1\alpha_1\beta_0
+=a_{01}a_{10}$。
+（$\Leftarrow$）分情形。若 $a_{00}\ne0$，直接取 $\ket a=\frac{a_{00}}{1}\ket0+a_{10}
+\ket1$、$\ket b=\ket0+\frac{a_{01}}{a_{00}}\ket1$（这里暂不要求归一化，最后归一即可），
+则 $\alpha_0\beta_0=a_{00}$、$\alpha_1\beta_0=a_{10}$、
+$\alpha_0\beta_1=a_{00}\cdot\frac{a_{01}}{a_{00}}=a_{01}$、$\alpha_1\beta_1=a_{10}\cdot
+\frac{a_{01}}{a_{00}}=\frac{a_{01}a_{10}}{a_{00}}=a_{11}$（最后一步用条件）。四个系数
+全部对上，故为乘积态。若 $a_{00}=0$，条件化为 $a_{01}a_{10}=0$：$a_{01}=0$ 时
+$\ket\psi=\ket1\ot(a_{10}\ket0+a_{11}\ket1)$；$a_{10}=0$ 时
+$\ket\psi=(a_{01}\ket0+a_{11}\ket1)\ot\ket1$。均成立。
+\end{proof}
+
+\begin{qmethod}{把“剪不断”翻译成代数}
+“不能分解成 $\ket a\ot\ket b$”是一句关于\textbf{存在性}的话，直接验证要解方程，很笨拙。
+正确的做法是把它翻译成系数条件：\emph{先写出系数矩阵 $A$，再检查秩（两比特即行列式）}。
+“纠缠”从一个模糊的物理直觉变成一行代数，之后所有判别、计数、度量都顺着这个翻译进行。
+\end{qmethod}
+
+\subsection{$\ket{\Phi^+}$ 不可分解的完整反证}
+
+\begin{proposition}\label{prop:ch4-phiplus-entangled}
+贝尔态 $\ket{\Phi^+}=\frac{1}{\sqrt2}(\ket{00}+\ket{11})$ 是纠缠态。
+\end{proposition}
+
+\begin{proof}
+\textbf{反证}。假设 $\ket{\Phi^+}$ 可以分解为乘积态
+\[
+\ket{\Phi^+}=\bigl(\alpha_0\ket0+\alpha_1\ket1\bigr)\ot\bigl(\beta_0\ket0+\beta_1\ket1\bigr),
+\]
+用分配律展开（与多项式乘法完全一样）：
+\[
+\ket{\Phi^+}=\alpha_0\beta_0\ket{00}+\alpha_0\beta_1\ket{01}
++\alpha_1\beta_0\ket{10}+\alpha_1\beta_1\ket{11} .
+\]
+与 $\ket{\Phi^+}=\frac{1}{\sqrt2}\ket{00}+0\cdot\ket{01}+0\cdot\ket{10}
++\frac{1}{\sqrt2}\ket{11}$ 逐项比较系数（基向量线性无关，系数必须相等）：
+\[
+\alpha_0\beta_0=\frac{1}{\sqrt2},\qquad
+\alpha_0\beta_1=0,\qquad
+\alpha_1\beta_0=0,\qquad
+\alpha_1\beta_1=\frac{1}{\sqrt2} .
+\]
+由 $\alpha_0\beta_1=0$：若 $\alpha_0=0$，则 $\alpha_0\beta_0=0\ne\frac{1}{\sqrt2}$，
+矛盾；故只能 $\beta_1=0$。但 $\beta_1=0$ 又使 $\alpha_1\beta_1=0\ne\frac{1}{\sqrt2}$，
+矛盾。所以分解不存在，$\ket{\Phi^+}$ 是纠缠态。
+\end{proof}
+
+\begin{remark}[施密特分解：一般判别思想]\label{rem:ch4-schmidt}
+对于更大的系统，判别纠缠的一般工具是\textbf{施密特分解}：任何两体纯态
+$\ket\psi\in\CC^{d_A}\ot\CC^{d_B}$ 都存在两组规范正交基 $\{\ket{u_i}\}$、
+$\{\ket{v_i}\}$ 与非负实数 $\lambda_1\ge\lambda_2\ge\cdots\ge0$（$\sum_i\lambda_i^2=1$）
+使
+\[
+\ket{\psi}=\sum_{i}\lambda_i\ket{u_i}\ket{v_i} .
+\]
+非零 $\lambda_i$ 的个数称为\textbf{施密特秩}：施密特秩 $=1$ 当且仅当是乘积态；$\ge2$
+即纠缠。$\ket{\Phi^+}=\frac{1}{\sqrt2}\ket{00}+\frac{1}{\sqrt2}\ket{11}$ 的施密特秩为
+$2$。系数 $\lambda_i^2$ 恰为矩阵 $A\adj A$ 的特征值（$A$ 即系数矩阵），这是第 2 章
+特征值理论的直接应用；完整处理留到第 10 章密度矩阵部分（那里 $\lambda_i^2$ 会获得
+“纠缠谱”的物理身份）。
+\end{remark}
+
+\begin{qexample}{乘积态的判别与分解}
+判断下列态是否纠缠；若是乘积态，写出分解。
+(1) $\ket{\psi_1}=\half\bigl(\ket{00}+\ket{01}+\ket{10}+\ket{11}\bigr)$；
+(2) $\ket{\psi_2}=\half\ket{00}+\frac{\sqrt3}{2}\ket{11}$；
+(3) $\ket{\psi_3}=\frac{1}{\sqrt3}\bigl(\ket{00}+\ket{01}+\ket{10}\bigr)$。
+\sikao{对每个态写出系数矩阵 $A$，用命题 \ref{prop:ch4-product-criterion} 检查
+$a_{00}a_{11}=a_{01}a_{10}$；乘积态再按“先分解、后归一”解出因子。}
+\jiexi
+(1) $A_1=\pmat{\half&\half\\\half&\half}$：$a_{00}a_{11}=\frac14=a_{01}a_{10}$，是乘积
+态，且显然 $\ket{\psi_1}=\ket{+}\ot\ket{+}$（展开验证：
+$\ket+\ket+=\half(\ket{00}+\ket{01}+\ket{10}+\ket{11})$）。
+(2) $A_2=\pmat{\half&0\\0&\frac{\sqrt3}{2}}$：$a_{00}a_{11}=\frac{\sqrt3}{4}\ne0
+=a_{01}a_{10}$，纠缠态。（它与 $\ket{\Phi^+}$ 结构相同，只是系数不同，施密特秩都是
+$2$。）
+(3) $A_3=\pmat{\frac{1}{\sqrt3}&\frac{1}{\sqrt3}\\\frac{1}{\sqrt3}&0}$：
+$a_{00}a_{11}=0\ne\frac13=a_{01}a_{10}$，纠缠态。
+\pingzhu{判别只花几秒钟，但请注意\textbf{先查归一化}：三个态的模方和分别为
+$4\cdot\frac14=1$、$\frac14+\frac34=1$、$3\cdot\frac13=1$，都是合法量子态。另外，
+“系数都是正实数”与“是不是乘积态”无关——(1) 是乘积态而 (2)(3) 纠缠，判据只有系数
+矩阵的秩。}
+\end{qexample}
+
+\section{部分测量：只测其中一个比特}\label{sec:ch4-partial}
+
+两比特系统也可以“只测量第一个比特”。这是一次合法的投影测量，投影算符为
+\[
+P_0^{(1)}=\proj0\ot\Id=\pmat{\Id&0\\0&0},\qquad
+P_1^{(1)}=\proj1\ot\Id=\pmat{0&0\\0&\Id},
+\]
+（分块形式里 $\Id$ 是 $2\times2$ 单位矩阵）：$P_m^{(1)}$ 把第一个比特投影到 $\ket m$，
+对第二个比特“什么都不做”。把公设 \ref{axiom:ch3-measure} 应用到这两个投影算符，得到
+部分测量的全部规则：
+
+\begin{proposition}[部分测量的概率与坍缩]\label{prop:ch4-partial-measure}
+设 $\ket{\psi}=\sum_{jk}a_{jk}\ket{jk}$。只测量第一个比特，得到结果 $m$ 的概率为
+\[
+\Prb(m)=\abs{a_{m0}}^2+\abs{a_{m1}}^2,
+\]
+测量后的状态为
+\[
+\ket m\ot\frac{a_{m0}\ket0+a_{m1}\ket1}{\sqrt{\abs{a_{m0}}^2+\abs{a_{m1}}^2}} .
+\]
+\end{proposition}
+
+\begin{proof}
+先作用投影算符。由第 2 章张量积的运算性质（命题 \ref{prop:tensor}），
+\[
+P_m^{(1)}\ket{\psi}=\bigl(\proj m\ot\Id\bigr)\sum_{jk}a_{jk}\ket j\ket k
+=\sum_{k}a_{mk}\,\ket m\ket k
+=\ket m\ot\Bigl(\sum_{k}a_{mk}\ket k\Bigr),
+\]
+其中 $\proj m\ket j=\braket{m}{j}\ket m=\delta_{mj}\ket m$。其范数平方为
+\[
+\norm{P_m^{(1)}\ket{\psi}}^2
+=\norm{\ket m}^2\cdot\Bigl\lVert\sum_k a_{mk}\ket k\Bigr\rVert^2
+=1\cdot\bigl(\abs{a_{m0}}^2+\abs{a_{m1}}^2\bigr),
+\]
+（张量积的范数等于各因子范数之积；$\{\ket0,\ket1\}$ 规范正交，故和的范数平方是模方
+之和）。由 Born 规则 \cref{eq:ch3-born}，$\Prb(m)$ 就是投影后向量的范数平方。坍缩后的
+状态是 $P_m^{(1)}\ket\psi$ 除以自己的范数，恰为命题所写形式。
+\end{proof}
+
+\begin{qexample}{贝尔态的部分测量}
+对 $\ket{\Phi^+}=\frac{1}{\sqrt2}(\ket{00}+\ket{11})$ 只测量第一个比特，求概率与测量后
+状态。
+\sikao{直接用命题 \ref{prop:ch4-partial-measure}：读出 $a_{mk}$，套公式。}
+\jiexi
+系数为 $a_{00}=a_{11}=\frac{1}{\sqrt2}$，$a_{01}=a_{10}=0$。故
+\[
+\Prb(0)=\abs{a_{00}}^2+\abs{a_{01}}^2=\frac12,\qquad
+\Prb(1)=\abs{a_{10}}^2+\abs{a_{11}}^2=\frac12 .
+\]
+测得 $0$ 后状态为 $\ket0\ot\frac{a_{00}\ket0}{\sqrt{1/2}}=\ket{00}$；测得 $1$ 后状态为
+$\ket{11}$。
+\pingzhu{注意发生了什么：我们\textbf{只碰了第一个比特}，第二个比特的状态却从
+“$\ket0,\ket1$ 各半”变成了\textbf{完全确定}的 $\ket0$ 或 $\ket1$。若两人各持有一个
+比特且相距很远，一方测量会瞬间“决定”另一方手里比特的状态——这正是下一节 EPR 争论的
+核心。但请同时注意：测得 $0$ 还是 $1$ 完全随机，任何一方都无法\textbf{选择}结果，因此
+无法借此传递信息（\ref{sec:ch4-bell} 节将给出严格证明）。}
+\end{qexample}
+
+\begin{qexample}{一般态的部分测量}
+对 $\ket{\psi}=\half\ket{00}+\half\ket{01}+\frac{1}{\sqrt2}\ket{10}$ 只测量第一个比特。
+(1) 求两种结果的概率与测量后状态；(2) 求第二个比特“未被测量时”单独看的结果分布。
+\sikao{套用命题 \ref{prop:ch4-partial-measure}；(2) 用全概率公式把两种结果下的
+$Z$ 测量分布加权平均。}
+\jiexi
+(1) $a_{00}=a_{01}=\half$、$a_{10}=\frac{1}{\sqrt2}$、$a_{11}=0$。故
+\[
+\Prb(0)=\frac14+\frac14=\frac12,\qquad
+\Prb(1)=\frac12+0=\frac12 .
+\]
+测得 $0$ 后：
+$\ket0\ot\frac{\half\ket0+\half\ket1}{\sqrt{1/2}}=\ket0\ot\ket{+}$；测得 $1$ 后：
+$\ket1\ot\frac{(1/\sqrt2)\ket0}{\sqrt{1/2}}=\ket{10}$。
+(2) 若先测量第一个比特再测第二个：第一个得 $0$（概率 $\half$）时第二个以概率 $1$ 得
+$+$；第一个得 $1$ 时第二个必为 $0$。故第二个比特得 $0$ 的概率为
+$\half\cdot\frac12+\half\cdot1=\frac34$，得 $1$ 的概率为 $\half\cdot\frac12=\frac14$。
+\pingzhu{(2) 的答案也可以用“不测量第一个比特，直接测第二个”验证：
+$\Prb(\text{第二个}=0)=\abs{a_{00}}^2+\abs{a_{10}}^2=\frac14+\frac12=\frac34$，
+一致。这个一致性不是巧合：\emph{对第二个比特而言，第一个比特“先测”还是“后测”甚至
+“不测”，其结果的概率分布完全一样}——它是“无信号”原理（\ref{sec:ch4-bell} 节）在
+这里的体现。}
+\end{qexample}
+
+\section{贝尔态与 EPR：非定域性之争}\label{sec:ch4-bell}
+
+\subsection{四个贝尔态与制备电路}
+
+$\CC^4$ 中有一组特别重要的规范正交基——四个\textbf{贝尔态}（Bell states），它们是“最大
+纠缠”的样板：
+
+\begin{table}[htbp]
+\centering
+\caption{四个贝尔态}
+\label{tab:ch4-bell}
+\begin{tabular}{@{}clll@{}}
+\toprule
+记号 & 表达式 & 制备输入 $\ket{x_1x_2}$ & 直观 \\
+\midrule
+$\ket{\Phi^+}$ & $\frac{1}{\sqrt2}(\ket{00}+\ket{11})$ & $\ket{00}$ & 两比特总是相同（相位 $+$） \\
+$\ket{\Psi^+}$ & $\frac{1}{\sqrt2}(\ket{01}+\ket{10})$ & $\ket{01}$ & 两比特总是相反（相位 $+$） \\
+$\ket{\Phi^-}$ & $\frac{1}{\sqrt2}(\ket{00}-\ket{11})$ & $\ket{10}$ & 两比特总是相同（相位 $-$） \\
+$\ket{\Psi^-}$ & $\frac{1}{\sqrt2}(\ket{01}-\ket{10})$ & $\ket{11}$ & 两比特总是相反（相位 $-$） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+四个贝尔态两两正交且都归一（习题 4.3），构成 $\CC^4$ 的一组规范正交基，称为\textbf{贝尔
+基}。它们可以由一个 $\Hh$ 门加一个受控非门（$\CNOT$：第一个比特为 $1$ 时翻转第二个
+比特）从计算基造出来：
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{x_1}$} & \gate{\Hh} & \ctrl{1} & \qw \\
+\lstick{$\ket{x_2}$} & \qw & \targ{} & \qw
+\end{quantikz}
+\caption{贝尔态的制备电路：$x_1x_2=00,01,10,11$ 分别输出
+$\ket{\Phi^+},\ket{\Psi^+},\ket{\Phi^-},\ket{\Psi^-}$。两个比特从“无关联”变成“最大
+纠缠”，只用了两个基本门。}
+\label{fig:ch4-bellprep}
+\end{figure}
+
+以 $\ket{00}$ 为例验证电路：$\Hh\ket0=\ket{+}$，故两比特态变为
+$\ket{+}\ket0=\frac{1}{\sqrt2}(\ket{00}+\ket{10})$；再经 $\CNOT$（第一个比特控制）：
+第一项控制位为 $0$ 不动，第二项控制位为 $1$ 把第二比特翻成 $1$，得到
+$\frac{1}{\sqrt2}(\ket{00}+\ket{11})=\ket{\Phi^+}$。其余三个输入留给读者按同样步骤
+验证（习题 4.1）。这个电路反过来用就是\textbf{贝尔测量}：把贝尔基旋转回计算基后按
+计算基测量（与第 3 章“换基测量”同一套路），后面两节将反复使用。
+
+\subsection{EPR 思想实验}
+
+1935 年，爱因斯坦（A.~Einstein）、波多尔斯基（B.~Podolsky）与罗森（N.~Rosen）发表
+论文《量子力学对物理实在的描述能被认为是完备的吗？》（EPR 论文），提出如下思想实验。
+让两个比特处于 $\ket{\Phi^+}$，把两个比特分开放置，相距任意远。此时：
+\begin{itemize}
+  \item 甲测量自己的比特，结果 $0$ 或 $1$ 完全随机；
+  \item 但只要甲测出 $0$，乙的比特就\textbf{确定}为 $0$（例题 4.2 的坍缩规则）——
+  无论距离多远、无论测量与“乙比特的状态确定下来”之间相隔多短。
+\end{itemize}
+EPR 的推理是：若甲测出 $0$ 而乙的比特“瞬间”变成 $0$，那么甲测量\textbf{之前}乙的比特
+必定已经“客观上”是 $0$（否则就要承认一种超光速的影响）；但量子力学只给概率
+$\frac12$，并未给出这个客观值。由此 EPR 认为：量子力学对物理实在的描述\textbf{不完备}，
+背后应有更精细的“隐变量”理论补全它。爱因斯坦在给玻恩的信中称这种关联为“幽灵般的超距
+作用”（spooky action at a distance）。
+
+争论持续了三十年，直到 1964 年贝尔（J.~S.~Bell）发现一个可以\textbf{用实验判决}的
+不等式：任何“局域隐变量”理论（即承认 EPR 的两个前提：实在论——测量前就有客观取值；
+定域性——远处的选择不影响本地的取值）都必须满足某个数值上界，而量子力学预言这个界被
+打破。1982 年阿斯佩（A.~Aspect）等的实验支持量子力学；2015 年起多个“无漏洞”实验
+（荷兰代尔夫特、美国 NIST、奥地利维也纳等）在严格条件下再次确认。本节推导其中最常用
+的形式——CHSH 不等式（Clauser--Horne--Shimony--Holt，1969）。
+
+\subsection{CHSH 不等式：经典局域实在的上界是 $2$}
+
+\textbf{实验设定}。甲、乙共享 $\ket{\Phi^+}$ 并相距很远。甲随机选择测量
+$A_0=\Z$ 或 $A_1=\X$；乙随机选择测量
+\[
+B_0=\frac{\Z+\X}{\sqrt2},\qquad B_1=\frac{\Z-\X}{\sqrt2} .
+\]
+（$B_0,B_1$ 是 Hermitian 且平方为 $\Id$ 的合法观测量——习题 4.6。）每次测量结果都是
+$\pm1$。记 $E_{xy}=\avg{A_xB_y}$（$A_x\ot B_y$ 在共享态上的期望值，$x,y\in\{0,1\}$），
+定义组合量
+\begin{equation}
+S=E_{00}+E_{01}+E_{10}-E_{11} .
+\label{eq:ch4-chsh-S}
+\end{equation}
+
+\textbf{经典（局域隐变量）推导}。局域实在论认为：每一轮实验开始前，四个量
+$A_0,A_1,B_0,B_1$ 的取值已经客观存在（虽然每次只测量其中一对），记为 $\pm1$ 的四个数。
+对\textbf{固定一轮}，考虑
+\[
+C=A_0(B_0+B_1)+A_1(B_0-B_1) .
+\]
+因为 $B_0,B_1\in\{\pm1\}$，二者和为 $\pm2$（当 $B_0=B_1$）或差为 $\pm2$（当
+$B_0=-B_1$），二者必居其一且另一个为零：
+\[
+B_0=B_1\ \Rightarrow\ C=\pm2A_0=\pm2;\qquad
+B_0=-B_1\ \Rightarrow\ C=\pm2A_1=\pm2 .
+\]
+故\textbf{每一轮}都有 $C=\pm2$，即 $\abs C=2$。对大量轮次取平均（$\Exp{\cdot}$ 表示按
+隐变量的分布平均），由“和的绝对值不大于绝对值之和”：
+\[
+\abs{S}=\Bigl|\Exp{A_0B_0}+\Exp{A_0B_1}+\Exp{A_1B_0}-\Exp{A_1B_1}\Bigr|
+=\Bigl|\Exp{A_0B_0+A_0B_1+A_1B_0-A_1B_1}\Bigr|
+\]
+\[
+\le\Exp{\abs{C}}=2 .
+\]
+这就是\textbf{CHSH 不等式}：
+\begin{equation}
+\abs{S}\le2 .
+\label{eq:ch4-chsh}
+\end{equation}
+注意推导只用到了：(i) 取值客观存在（实在论）；(ii) 对甲的测量选择 $x$，乙一侧的
+$B_0,B_1$ 取值不受影响、反之亦然（定域性）。共享随机数、共享策略等一切“经典资源”都已
+包含在内，上界仍是 $2$。
+
+\subsection{量子策略达到 $2\sqrt2$}
+
+现在让共享态为 $\ket{\Phi^+}$、观测量取上述四个，完整计算 $S$。先证一个引理，它把
+“贝尔态上的两体期望值”化成一行的迹运算。
+
+\begin{lemma}[贝尔态期望值公式]\label{lem:ch4-bell-exp}
+对任意 $2\times2$ 矩阵 $A,B$，
+\[
+\braket{\Phi^+}{(A\ot B)\ket{\Phi^+}}=\frac12\Tr\bigl(A\transp B\bigr) .
+\]
+\end{lemma}
+
+\begin{proof}
+把指标写出来。$\ket{\Phi^+}=\frac{1}{\sqrt2}\sum_{j}\ket j\ket j$，故
+\[
+(A\ot B)\ket{\Phi^+}
+=\frac{1}{\sqrt2}\sum_j A\ket j\ot B\ket j
+=\frac{1}{\sqrt2}\sum_j\Bigl(\sum_i A_{ij}\ket i\Bigr)\ot\Bigl(\sum_k B_{kj}\ket k\Bigr)
+\]
+\[
+=\frac{1}{\sqrt2}\sum_{i,j,k}A_{ij}B_{kj}\ket i\ket k .
+\]
+左乘 $\bra{\Phi^+}=\frac{1}{\sqrt2}\sum_\ell\bra\ell\bra\ell$，只有 $i=k=\ell$ 的项
+存活：
+\[
+\braket{\Phi^+}{(A\ot B)\ket{\Phi^+}}
+=\frac12\sum_{\ell,j}A_{\ell j}B_{\ell j}
+=\frac12\sum_{\ell,j}A_{\ell j}\transp B_{j\ell}
+=\frac12\Tr\bigl(A\transp B\bigr) .
+\]
+（最后一步是矩阵乘法定义 $(\text{列向量乘行向量求和})=\Tr$。）
+\end{proof}
+
+四个期望值逐个计算（注意 $B_0,B_1$ 为实对称矩阵，$\transp{B_y}=B_y$；又
+$\Z^2=\X^2=\Id$、$\Tr\Id=2$、$\Tr(\Z\X)=0$——两个 Pauli 矩阵的乘积迹为零）：
+\begin{align*}
+E_{00}&=\frac12\Tr\bigl(\Z\transp{B_0}\bigr)
+=\frac{1}{2\sqrt2}\Tr\bigl(\Z^2+\Z\X\bigr)=\frac{1}{2\sqrt2}\cdot2=\frac{1}{\sqrt2},\\
+E_{01}&=\frac{1}{2\sqrt2}\Tr\bigl(\Z^2-\Z\X\bigr)=\frac{1}{\sqrt2},\\
+E_{10}&=\frac{1}{2\sqrt2}\Tr\bigl(\X\Z+\X^2\bigr)=\frac{1}{\sqrt2},\\
+E_{11}&=\frac{1}{2\sqrt2}\Tr\bigl(\X\Z-\X^2\bigr)=\frac{1}{2\sqrt2}\cdot(-2)=-\frac{1}{\sqrt2} .
+\end{align*}
+代入 \cref{eq:ch4-chsh-S}：
+\begin{equation}
+S=\frac{1}{\sqrt2}+\frac{1}{\sqrt2}+\frac{1}{\sqrt2}-\Bigl(-\frac{1}{\sqrt2}\Bigr)
+=2\sqrt2\approx2.828 .
+\label{eq:ch4-chsh-2sqrt2}
+\end{equation}
+\[
+2\sqrt2>2 :
+\]
+量子力学给出的关联\textbf{严格违反} \cref{eq:ch4-chsh}。任何局域隐变量理论都不可能解释
+这个值（实验已确认），因此 EPR 的两个前提至少有一个不成立。主流解读是：\emph{放弃
+实在论、保留定域性}——测量前并不存在客观取值，测量结果是在测量中“诞生”的；但这一
+“诞生”不传递任何可控信息，因此不违反相对论。事实上 $2\sqrt2$ 也是量子力学允许的最大
+值（Tsirelson 界），量子力学并非“什么都允许”，而是恰好多出 $\sqrt2$ 倍。
+
+\subsection{非定域性 $\ne$ 超光速通信}
+
+“相距很远的测量结果瞬间关联”听起来像超光速通信的免费午餐。它\textbf{不是}。关键在
+两点。
+
+\textbf{第一，甲无法控制测量结果}。甲测 $Z$ 或 $X$，结果都是五五开的随机数。通信需要
+“发什么由发送方决定”，而这里发送方只能“摇骰子”，摇出的点数还和远方的点数一模一样——
+这更接近“两地同时看同一场随机抽签”，而非“传纸条”。
+
+\textbf{第二（严格版），乙无法察觉甲做了什么}。设乙要判断“甲测的是 $Z$ 还是 $X$”，他
+只能对（可能已被甲测量的）自己的比特做某种测量 $P$。若甲测了 $Z$：甲的比特坍缩到
+$\ket0$ 或 $\ket1$（各半），乙的比特相应为 $\ket0$ 或 $\ket1$（各半），乙测 $P$ 成功的
+平均概率为
+\[
+\frac12\braket{0}{P\ket0}+\frac12\braket{1}{P\ket1}=\frac12\Tr(P),
+\]
+（计算基下对角元之和即迹）。若甲测的是 $X$：乙的比特为 $\ket+$ 或 $\ket-$（各半），
+乙测 $P$ 成功的平均概率为
+\[
+\frac12\braket{+}{P\ket+}+\frac12\braket{-}{P\ket-}=\frac12\Tr(P),
+\]
+因为对\textbf{任何}规范正交基 $\{\ket{b_j}\}$ 都有
+\[
+\sum_j\braket{b_j}{P\ket{b_j}}=\Tr(P),
+\]
+（证明：由完备性关系 $\sum_j\proj{b_j}=\Id$ 与迹的线性、循环性（第 2 章命题
+\ref{prop:trace-cyclic}），
+\[
+\sum_j\braket{b_j}{P\ket{b_j}}=\sum_j\Tr\bigl(\proj{b_j}P\bigr)
+=\Tr\Bigl(\Bigl(\sum_j\proj{b_j}\Bigr)P\Bigr)=\Tr(P),
+\]
+这正是“迹与基的选择无关”的另一种说法。）两种情形下乙
+看到的统计\textbf{完全相同}，他无法从任何统计中得知甲是否测量、测的哪个基。这就是
+\textbf{无信号原理}：量子关联再“幽灵”，也不携带可控信息。
+
+\begin{qmethod}{统计不可区分：把所有结果“平均掉”再比较}
+要论证“乙察觉不到”，不能只比较\textbf{某一次}结果（单次结果当然可能露出马脚——比如乙
+手里是 $\ket0$，他测 $Z$ 得 $0$），必须比较\textbf{完整的概率分布}：把甲的所有可能结果
+按概率加权平均，看乙一侧的统计是否与甲的选择无关。这里的计算之所以干净，靠的是两条
+不动如山的事实：完备性关系 $\sum_j\proj{b_j}=\Id$ 与迹的循环性。以后判断“某个操作会不会
+泄露信息”，第一反应就应是这个“平均掉”的检验。
+\end{qmethod}
+
+\textbf{为什么不可克隆堵死了最后一条路？}也许你会想：乙虽然只有“一个”比特，若他能先
+把手中的比特\textbf{克隆}出成千上万份，再逐一测量，就能区分“甲测了 $Z$”与“甲测了
+$X$”（前者的拷贝在 $Z$ 基下全部相同，后者在 $Z$ 基下随机）——通信就成功了。正是
+\textbf{不可克隆定理}（下一节）禁止了这个“放大”操作，才使无信号原理得以成立。这就是
+“非定域性 $\ne$ 超光速通信”的完整逻辑链：\emph{关联是真实的（CHSH 违反）、结果不可控
+（随机坍缩）、信号不可放大（不可克隆）}，三者合起来，幽灵被困在了笼子里。
+
+\section{不可克隆定理}\label{sec:ch4-noclone}
+
+经典比特可以随意复制：把 $x$ 存进一个新寄存器即可得到两份 $x$。量子比特呢？答案是几乎
+完全不行：
+
+\begin{theorem}[不可克隆定理]\label{thm:ch4-noclone}
+不存在一个酉算符 $U$ 与固定的“空白”状态 $\ket s$，使得对\textbf{所有}单比特态
+$\ket\psi$ 都有
+\[
+U\bigl(\ket\psi\ot\ket s\bigr)=\ket\psi\ot\ket\psi .
+\]
+即：不存在能克隆\textbf{任意}量子态的机器。
+\end{theorem}
+
+\begin{proof}
+\textbf{反证}。假设这样的 $U$ 与 $\ket s$ 存在。取两个不同的非正交态，例如
+$\ket\psi=\ket0$ 与 $\ket{\phi}=\ket{+}$（$\braket{0}{+}=\frac{1}{\sqrt2}$，既非 $0$
+也非 $1$）。由假设，
+\[
+U\bigl(\ket0\ket s\bigr)=\ket0\ket0,\qquad
+U\bigl(\ket{+}\ket s\bigr)=\ket{+}\ket{+} .
+\]
+对两边取内积。左边（用第 2 章“酉矩阵保内积”，命题 \ref{prop:unitary}）：
+\[
+\braket{0\ot s}{U^\dagger U\bigl(\ket{+}\ot\ket{s}\bigr)}
+=\braket{0\ot s}{\ket{+}\ot\ket s}
+=\braket{0}{+}\braket{s}{s}
+=\frac{1}{\sqrt2}\cdot1=\frac{1}{\sqrt2} .
+\]
+右边（张量积的内积 = 各因子内积之积）：
+\[
+\braket{0\ot0}{\ket{+}\ot\ket{+}}
+=\braket{0}{+}\braket{0}{+}
+=\frac{1}{\sqrt2}\cdot\frac{1}{\sqrt2}=\frac{1}{2} .
+\]
+$\frac{1}{\sqrt2}\ne\frac12$，矛盾。故假设不成立。
+\end{proof}
+
+证明里发生了什么？把两边“抄下来”：
+\[
+\braket{\psi}{\phi}=\braket{\psi}{\phi}^2,
+\]
+即内积 $x=\braket{\psi}{\phi}$ 必须满足 $x=x^2$，只有 $x=0$ 或 $x=1$ 两种可能。所以一个
+克隆机最多只能克隆\textbf{两两正交}的态（或同一个态）——对单比特，至多两个态（例如
+$\CNOT$ 确实能把 $\ket0$、$\ket1$ 复制到空白比特上），而“任意”态中的绝大多数
+（非正交对）永远克隆不了。
+
+\begin{theorem}[不可克隆定理（一般形式）]\label{thm:ch4-noclone-general}
+允许辅助系统参与也一样：不存在酉算符 $U$ 与固定状态 $\ket s\ket e$，使得对所有单比特态
+$\ket\psi$，
+\[
+U\bigl(\ket\psi\ket s\ket e\bigr)=\ket\psi\ket\psi\ket{e_\psi}
+\]
+（$\ket{e_\psi}$ 可以是依赖于 $\psi$ 的任意态——哪怕把“垃圾”排到辅助系统里也不行）。
+\end{theorem}
+
+\begin{proof}[证明（思路与定理 \ref{thm:ch4-noclone} 完全平行）]
+对任意两个态 $\ket\psi,\ket\phi$，取上式两边在 $\psi$ 与 $\phi$ 处的内积：
+\[
+\braket{\psi}{\phi}=\braket{\psi}{\phi}^2\braket{e_\psi}{e_\phi} .
+\]
+（左边：$U$ 保内积且 $\ket s\ket e$ 归一；右边：各因子内积之积。）取绝对值，利用
+Cauchy--Schwarz 不等式 $\abs{\braket{e_\psi}{e_\phi}}\le\norm{e_\psi}\norm{e_\phi}=1$
+（辅助系统状态是归一化的，定理 \ref{thm:cs}）：
+\[
+\abs{\braket{\psi}{\phi}}=\abs{\braket{\psi}{\phi}}^2\abs{\braket{e_\psi}{e_\phi}}
+\le\abs{\braket{\psi}{\phi}}^2 .
+\]
+即 $x=\abs{\braket{\psi}{\phi}}$ 满足 $x\le x^2$；而 $0\le x\le1$（Cauchy--Schwarz），
+故 $x=0$ 或 $x=1$。于是任意两个态要么正交要么相同（相差全局相位）——对包含
+$\ket0$ 与 $\ket{+}$ 的单比特态空间显然不成立。矛盾。
+\end{proof}
+
+\begin{qexample}{$\CNOT$ 能克隆什么、不能克隆什么}
+$\CNOT$ 定义为 $\CNOT\ket{x}\ket{y}=\ket{x}\ket{x\oplus y}$（第二个比特为“目标”，
+第一个为“控制”；$\oplus$ 为模 $2$ 加法）。
+(1) 验证 $\CNOT$ 能把 $\ket0$、$\ket1$ 复制到目标比特上（目标初值取 $\ket0$）；
+(2) 计算 $\CNOT\bigl(\ket{+}\ket0\bigr)$，说明它\textbf{不是} $\ket{+}\ket{+}$。
+\sikao{(1) 直接套定义；(2) 用分配律展开后逐项作用，再与 $\ket{+}\ket{+}$ 对比。}
+\jiexi
+(1) $\CNOT\ket0\ket0=\ket0\ket{0\oplus0}=\ket{00}$；$\CNOT\ket1\ket0=\ket1\ket1$。控制
+比特的内容被完整复制到目标上。
+(2) $\ket{+}\ket0=\frac{1}{\sqrt2}(\ket{00}+\ket{10})$，逐项作用：
+\[
+\CNOT\bigl(\ket{+}\ket0\bigr)
+=\frac{1}{\sqrt2}\bigl(\CNOT\ket{00}+\CNOT\ket{10}\bigr)
+=\frac{1}{\sqrt2}\bigl(\ket{00}+\ket{11}\bigr)
+=\ket{\Phi^+},
+\]
+而 $\ket{+}\ket{+}=\half(\ket{00}+\ket{01}+\ket{10}+\ket{11})\ne\ket{\Phi^+}$。克隆
+失败，而且失败得很“量子”：输出不是两个 $\ket{+}$，而是一个\textbf{纠缠态}——想要复制
+叠加态的动作，把“复制”变成了“纠缠”。
+\pingzhu{“对 $\ket0,\ket1$ 好使的机器，对 $\ket+$ 一定失灵”，这不是 $\CNOT$ 设计得
+不好，而是定理 \ref{thm:ch4-noclone} 保证任何机器都做不到更好。克隆正交态可以、克隆
+非正交态不行，这条边界是量子信息与经典信息最本质的差别之一，也是量子密码（第 13 章）
+“窃听必留痕”的根基。}
+\end{qexample}
+
+\section{量子隐形传态}\label{sec:ch4-teleport}
+
+\subsection{问题设定与电路}
+
+\textbf{问题}：甲手里有一个未知量子比特 $\ket\psi=\alpha\ket0+\beta\ket1$（$\alpha,
+\beta$ 对甲也未知），她想把\textbf{这个态}送到远处的乙手中。经典通信只能传输比特；若把
+$\ket\psi$ 测一遍得到 $\ket0$ 或 $\ket1$ 再告诉乙，测量已把状态\textbf{摧毁}（第 3 章
+坍缩），乙重建的不过是坍缩后的残骸。她也不能先克隆一份（不可克隆定理）。1993 年
+Bennett 等六人给出答案：\emph{预先共享一对 $\ket{\Phi^+}$，甲做一次贝尔测量，把
+$2$ 个经典比特发给乙，乙做相应修正}——$\ket\psi$ 就在乙手中“复活”，而甲手中的原件在
+测量中被毁，不违反不可克隆。电路如 \cref{fig:ch4-teleport} 所示。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{\psi}$} & \ctrl{1} & \gate{\Hh} & \meter{} & \cw & \cwbend{2} & \cw\\
+\lstick{$\ket{0}$} & \targ{} & \qw & \meter{} & \cw & \cw & \cw\\
+\lstick{$\ket{0}$} & \qw & \qw & \qw & \qw & \gate{X^{m_2}} & \gate{Z^{m_1}} & \rstick{$\ket{\psi}$}
+\end{quantikz}
+\caption{量子隐形传态电路。前两行是甲的贝尔测量（$\CNOT$ 后 $\Hh$ 再测量，结果记为
+$m_1$（第一行）与 $m_2$（第二行））；$m_1,m_2$ 经经典信道送到乙，乙按“先 $X^{m_2}$
+后 $Z^{m_1}$”修正第三行的比特，即恢复出 $\ket\psi$。}
+\label{fig:ch4-teleport}
+\end{figure}
+
+\subsection{四步完整推导}
+
+设三比特初始状态为（甲：第 1 比特携带 $\ket\psi$，第 2 比特是贝尔对中甲的一半；乙：
+第 3 比特）：
+
+\textbf{第 1 步（写下初态）}：
+\[
+\ket{\psi}\ket{\Phi^+}=\frac{1}{\sqrt2}\Bigl(\alpha\ket{000}+\alpha\ket{011}
++\beta\ket{100}+\beta\ket{111}\Bigr) .
+\]
+
+\textbf{第 2 步（甲的 $\CNOT$，控制第 1、目标第 2）}：第 2 比特在第 1 比特为 $1$ 时
+翻转：
+\[
+\frac{1}{\sqrt2}\Bigl(\alpha\ket{000}+\alpha\ket{011}+\beta\ket{110}+\beta\ket{101}\Bigr).
+\]
+
+\textbf{第 3 步（甲对第 1 比特作用 $\Hh$）}：$\Hh\ket0=\ket+$、$\Hh\ket1=\ket-$，逐项
+展开：
+\begin{equation}
+\frac12\Bigl[
+\alpha\ket{000}+\alpha\ket{100}+\alpha\ket{011}+\alpha\ket{111}
++\beta\ket{010}-\beta\ket{110}+\beta\ket{001}-\beta\ket{101}
+\Bigr] .
+\label{eq:ch4-tele-before}
+\end{equation}
+
+\textbf{第 4 步（按甲的两个测量结果分组）}：把 \cref{eq:ch4-tele-before} 的八项按前两个
+比特的取值归成四组，每组提出公因子：
+\begin{align}
+\ket{00}\ot\bigl(\alpha\ket0+\beta\ket1\bigr)&=\ket{00}\ot\ket\psi,\\
+\ket{01}\ot\bigl(\beta\ket0+\alpha\ket1\bigr)&=\ket{01}\ot\X\ket\psi,\\
+\ket{10}\ot\bigl(\alpha\ket0-\beta\ket1\bigr)&=\ket{10}\ot\Z\ket\psi,\\
+\ket{11}\ot\bigl(-\beta\ket0+\alpha\ket1\bigr)&=\ket{11}\ot\X\Z\ket\psi .
+\end{align}
+甲测量得到 $(m_1,m_2)$（第一行为 $m_1$、第二行为 $m_2$）的概率为各组系数的模方和
+$=\frac14$（四组等概率）；测量后乙手中的状态即上表对应行的第三因子，如
+\cref{tab:ch4-teleport}。
+
+\begin{table}[htbp]
+\centering
+\caption{隐形传态：甲的结果、乙的状态与修正门}
+\label{tab:ch4-teleport}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+甲测得 $(m_1,m_2)$ & 乙手中的状态 & 修正门（先作用 $X^{m_2}$ 再作用 $Z^{m_1}$） & 修正后 \\
+\midrule
+$00$ & $\ket{\psi}$ & $I$ & $\ket{\psi}$ \\
+$01$ & $\X\ket\psi$ & $\X$ & $\ket{\psi}$ \\
+$10$ & $\Z\ket\psi$ & $\Z$ & $\ket{\psi}$ \\
+$11$ & $\X\Z\ket\psi$ & $\Z\X$（即先 $X$ 后 $Z$） & $\ket{\psi}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+以 $(m_1,m_2)=(1,1)$ 一行验证修正：乙手中的态为 $\X\Z\ket\psi$，先作用 $\X$：
+$\X(\X\Z\ket\psi)=\X^2\Z\ket\psi=\Z\ket\psi$（$\X^2=\Id$），再作用 $\Z$：
+$\Z(\Z\ket\psi)=\ket\psi$（$\Z^2=\Id$）。其余三行同理。四个分支合起来：无论甲测到什么，
+乙经过对应的修正后\textbf{总是}拿到 $\ket\psi$，协议成功率 $100\%$。
+
+\subsection{经典通信为何必不可少}
+
+一个常见的疑问：量子态似乎“瞬间”到达了乙处，是否超光速？回答分三层。第一，修正表里
+乙需要知道 $(m_1,m_2)$ 才能选择修正门，这两个比特只能走\textbf{经典信道}，受光速限制；
+在收到它们之前，乙手中的态是 $\ket\psi,\X\ket\psi,\Z\ket\psi,\X\Z\ket\psi$ 四者等概率
+的\textbf{随机混合}，不携带任何关于 $\alpha,\beta$ 的信息（例如对 $\ket\psi=\ket0$，
+它等概率地是 $\ket0$ 或 $\ket1$，乙测量只会得到五五开）。第二，甲测得什么也与
+$\alpha,\beta$ 无关——四种结果各 $\frac14$，\emph{甲自己没有从测量中学到任何关于
+$\ket\psi$ 的知识}，信息没有被“读到”，只是被“搬走”。第三，甲手中原始的 $\ket\psi$ 在
+贝尔测量中\textbf{坍缩销毁}（第 1、2 比特变成了确定的 $\ket{m_1m_2}$），所以整个过程
+制造 $\ket\psi$ 的副本数为零，与不可克隆定理完全相容。
+
+\begin{qexample}{数值例子：传送 $\ket{+}$}
+设 $\ket\psi=\ket{+}=\frac{1}{\sqrt2}(\ket0+\ket1)$（即 $\alpha=\beta=\frac{1}{\sqrt2}$）。
+写出甲测得四种结果时乙手中的状态，并验证修正后都恢复为 $\ket{+}$。
+\sikao{把 $\alpha=\beta=\frac{1}{\sqrt2}$ 代入第 4 步的四行，逐行化简；注意
+$\X\ket{+}=\ket{+}$ 的特殊性。}
+\jiexi
+代入 \cref{tab:ch4-teleport} 的第二列：
+\[
+(0,0):\ \ket{+};\qquad (0,1):\ \X\ket{+}=\ket{+},
+\]
+\[
+(1,0):\ \Z\ket{+}=\ket{-};\qquad (1,1):\ \X\Z\ket{+}=\X\ket{-}=-\ket{-}\equiv\ket{-}.
+\]
+（最后一行的 $-\ket{-}$ 与 $\ket{-}$ 只差全局相位 $-1$，物理相同。）修正：前两行分别
+作用 $I$ 与 $\X$ 即得 $\ket{+}$；后两行作用 $\Z$、先 $\X$ 后 $\Z$ 也回到 $\ket{+}$
+（如 $\Z\ket{-}=\ket{+}$）。四种结果概率各 $\frac14$，总成功率 $1$。
+\pingzhu{本例有个有趣的巧合：$(0,1)$ 分支中乙\textbf{不修正}就已经是 $\ket{+}$——因为
+$\ket{+}$ 恰好是 $\X$ 的本征态。这提醒我们修正门是“保险丝”而非“搬运工”：量子态本身
+并不沿任何线路流动，$\alpha,\beta$ 的信息藏在“甲的结果与乙的态之间的关联”里，修正门
+的作用是把关联转正。}
+\end{qexample}
+
+\begin{qexample}{指定测量结果的传送}
+仍传送 $\ket\psi=\frac12\ket0+\frac{\sqrt3}{2}\ket1$。若甲测得 $(m_1,m_2)=(1,0)$，
+(1) 乙手中的状态是什么？(2) 乙应作用什么门？(3) 甲测得 $(1,0)$ 的概率是多少？
+\sikao{查 \cref{tab:ch4-teleport}：$(1,0)$ 行对应 $\Z\ket\psi$；概率由第 4 步各分支的
+系数给出。}
+\jiexi
+(1) $\Z\ket\psi=\frac12\ket0-\frac{\sqrt3}{2}\ket1$。
+(2) 作用 $\Z$：$\Z\bigl(\frac12\ket0-\frac{\sqrt3}{2}\ket1\bigr)
+=\frac12\ket0+\frac{\sqrt3}{2}\ket1=\ket\psi$。
+(3) 由第 4 步，$(1,0)$ 分支的系数为 $\alpha,\beta$（模方和 $=\abs{\alpha}^2+
+\abs{\beta}^2=1$），除以总的 $4$ 个分支（整体系数 $\half$），概率为
+$\frac14(\abs\alpha^2+\abs\beta^2)=\frac14$——与 $\alpha,\beta$ 的具体值无关。
+\pingzhu{“每个分支概率恒为 $\frac14$”与 $\ket\psi$ 无关，这再次印证：甲从测量结果里
+得不到关于 $\ket\psi$ 的任何信息（四个结果永远等概率）。若甲的结果携带 $\alpha,\beta$
+信息，传送 $2$ 个比特怎么可能带走 $2$ 个连续实参数？——它确实没有带走，它只是
+“转交”了关联。}
+\end{qexample}
+
+\section{超密编码}\label{sec:ch4-dense}
+
+隐形传态用“$2$ 个经典比特 $+$ 1 对贝尔对”传送“$1$ 个量子比特”。反过来行不行？1992 年
+Bennett 与 Wiesner 回答：行。\textbf{超密编码}（superdense coding）：预先共享一对
+$\ket{\Phi^+}$，只传送\textbf{一个}量子比特，就能传递\textbf{两个}经典比特的信息——
+量子信道“扩容”一倍。
+
+\textbf{协议}。甲要发送两位消息 $x=x_1x_2\in\{00,01,10,11\}$。她只对自己那一半贝尔对
+作用单比特门（先 $Z^{x_1}$ 再 $X^{x_2}$，即整体算符 $\X^{x_2}\Z^{x_1}$），然后把这一半
+发给乙；乙对两个比特做贝尔测量（\cref{fig:ch4-bellprep} 的电路反过来用），结果恰好就是
+$x$。电路如 \cref{fig:ch4-dense}。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{\Phi^+}$} & \gate{\X^{x_2}\Z^{x_1}} & \ctrl{1} & \gate{\Hh} & \meter{} & \cw \\
+\lstick{} & \qw & \targ{} & \qw & \meter{} & \cw
+\end{quantikz}
+\caption{超密编码电路：甲在第一个比特上作用 $\X^{x_2}\Z^{x_1}$ 后把该比特发给乙；乙做
+贝尔测量（$\CNOT$ 后 $\Hh$ 再测量），两个测量结果即为消息 $x_1x_2$。}
+\label{fig:ch4-dense}
+\end{figure}
+
+\textbf{完整推导}。先算甲的门对 $\ket{\Phi^+}$ 的作用。四个门分别把 $\ket{\Phi^+}$
+旋转成四个贝尔态：
+\begin{align}
+\Id:\quad & \ket{\Phi^+} &&=\frac{1}{\sqrt2}\bigl(\ket{00}+\ket{11}\bigr),\\
+\X:\quad & \X\ket{\Phi^+} &&=\frac{1}{\sqrt2}\bigl(\ket{10}+\ket{01}\bigr)=\ket{\Psi^+},\\
+\Z:\quad & \Z\ket{\Phi^+} &&=\frac{1}{\sqrt2}\bigl(\ket{00}-\ket{11}\bigr)=\ket{\Phi^-},\\
+\X\Z:\quad & \X\Z\ket{\Phi^+} &&=\frac{1}{\sqrt2}\bigl(\ket{10}-\ket{01}\bigr)=-\ket{\Psi^-}\equiv\ket{\Psi^-} .
+\end{align}
+（例如第三行：$\Z$ 只作用第一个比特，$\Z\ket0=\ket0$、$\Z\ket1=-\ket1$；第四行先作用
+$\Z$ 再作用 $\X$，符号 $-1$ 只是全局相位。）
+
+再算乙的贝尔测量如何区分这四个态。以 $\ket{\Phi^-}$ 为例：$\CNOT$ 后
+$\frac{1}{\sqrt2}(\ket{00}-\ket{10})=\ket{-}\ket0$，再过 $\Hh$ 得 $\ket{10}$；其余三个
+类似（习题 4.4 已算过 $\ket{\Psi^-}$），汇总为
+\[
+\ket{\Phi^+}\to\ket{00},\qquad
+\ket{\Psi^+}\to\ket{01},\qquad
+\ket{\Phi^-}\to\ket{10},\qquad
+\ket{\Psi^-}\to\ket{11} .
+\]
+于是乙的测量结果与消息一一对应：
+
+\begin{table}[htbp]
+\centering
+\caption{超密编码：消息、甲的门、共享态与乙的测量结果}
+\label{tab:ch4-dense}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+消息 $x_1x_2$ & 甲的门 & 两比特状态 & 乙测得 & 解出 \\
+\midrule
+$00$ & $\Id$ & $\ket{\Phi^+}$ & $00$ & $00$ \\
+$01$ & $\X$ & $\ket{\Psi^+}$ & $01$ & $01$ \\
+$10$ & $\Z$ & $\ket{\Phi^-}$ & $10$ & $10$ \\
+$11$ & $\X\Z$ & $-\ket{\Psi^-}$ & $11$ & $11$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qexample}{超密编码一次完整的收发}
+甲、乙共享 $\ket{\Phi^+}$。甲要发送消息 $x=10$。(1) 甲作用什么门？两比特变成什么？
+(2) 乙的贝尔测量各步状态与最终结果？(3) 若不用共享纠缠、甲只能发一个经典比特，情形
+如何？
+\sikao{查 \cref{tab:ch4-dense} 的 $10$ 行；贝尔测量按“$\CNOT$、$\Hh$、测量”三步走。}
+\jiexi
+(1) $x_1=1,x_2=0$，甲作用 $\Z$，状态变为 $\ket{\Phi^-}
+=\frac{1}{\sqrt2}(\ket{00}-\ket{11})$。
+(2) $\CNOT$：控制位为 $1$ 的第二项翻转第二比特，得
+$\frac{1}{\sqrt2}(\ket{00}-\ket{10})=\ket{-}\ket0$；对第一比特作用 $\Hh$：
+$\Hh\ket-=\ket1$，得 $\ket{10}$；测量结果即 $(1,0)$，乙解出消息 $10$。
+(3) 若无共享纠缠，一个量子比特最多可靠携带一个比特：甲只能把消息编码进两个正交态
+（如 $\ket0$/$\ket1$），发 $10$ 必须两个比特（或一个比特分两次）。共享一对纠缠态，单
+次传送一个量子比特就带出两个比特。
+\pingzhu{超密编码与隐形传态是一对“镜像”协议：前者“$1$ 量子比特 $+1$ 贝尔对 $\to2$
+经典比特”，后者“$2$ 经典比特 $+1$ 贝尔对 $\to1$ 量子比特”。两者的共同资源都是
+\textbf{预共享纠缠}——纠缠是让量子信道“膨胀”的燃料，而燃料必须提前备好（Holevo 界
+保证：没有预共享纠缠，一个量子比特无论如何编码，都传不了超过一个比特）。}
+\end{qexample}
+
+\begin{qnotice}{“2 个比特”的两处障眼法}
+超密编码并没有违反物理直觉，两个细节把账做平了。其一，乙读出的 $2$ 比特中，
+\textbf{有一半在协议开始前就已“存在”}——贝尔对是早先制备并分发好的，甲的单比特只是
+“选”出了四种可能性之一；总通信资源仍是 $2$ 个量子比特（一个早发、一个现发），只是
+把一半成本转移到了预共享阶段。其二，预共享纠缠无法被复用：每传 $2$ 比特就要消耗一对
+贝尔态（贝尔测量把纠缠摧毁了）。这类“预共享资源”在未来网络（量子中继器、纠缠分发）
+中正是核心资产。
+\end{qnotice}
+
+\begin{qsummary}
+\begin{itemize}
+  \item $n$ 量子比特的状态空间是 $\CC^{2^n}$，基向量按二进制串递增排列，第 $i$ 位对应
+  第 $i$ 个量子比特；维数随 $n$ 指数增长。
+  \item 乘积态可写 $\ket a\ot\ket b$，否则为纠缠态。两比特判据：
+  $a_{00}a_{11}=a_{01}a_{10}$；一般判别用施密特秩（系数矩阵的秩）。
+  $\ket{\Phi^+}$ 不可分解（反证法）。
+  \item 部分测量：只测第一个比特，$\Prb(m)=\abs{a_{m0}}^2+\abs{a_{m1}}^2$，测量后第二个
+  比特坍缩到归一化的剩余向量；贝尔态部分测量使未碰的比特瞬间确定，但不传递信息。
+  \item 四个贝尔态构成 $\CC^4$ 的规范正交基；$\Hh$+$\CNOT$ 电路制备之、反过来即贝尔
+  测量。CHSH 不等式：局域实在论给出 $\abs S\le2$，量子策略用 $\Z,\X,
+  \frac{\Z\pm\X}{\sqrt2}$ 在 $\ket{\Phi^+}$ 上达到 $S=2\sqrt2$；违反已获实验证实。
+  \item 非定域性 $\ne$ 超光速通信：测量结果不可控，且任何测量的统计都与对方的选择无关
+  （完备性关系 $+$ 迹的循环性）；不可克隆定理封死“放大信号”的最后通道。
+  \item 不可克隆定理：任何酉机器（含辅助系统）都不能克隆一对非正交态；$\CNOT$ 克隆
+  $\ket0,\ket1$ 却把 $\ket{+}$ 变成纠缠态 $\ket{\Phi^+}$。
+  \item 隐形传态：贝尔测量 $+2$ 经典比特 $+$ 条件修正，把未知态 $\ket\psi$ 从甲搬到乙，
+  原件销毁、经典通信不可省、四分支等概率。
+  \item 超密编码：甲用 $\Id,\X,\Z,\X\Z$ 之一作用自己的一半贝尔对，乙贝尔测量读出
+  $2$ 比特消息；$1$ 量子比特 $+1$ 预共享贝尔对 $=2$ 经典比特。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+
+\paragraph*{基础题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 按电路 \cref{fig:ch4-bellprep} 逐步计算输入 $\ket{01}$ 与 $\ket{10}$ 的输出，
+验证它们分别是 $\ket{\Psi^+}$ 与 $\ket{\Phi^-}$。（提示：先作用 $\Hh$ 于第一比特，再
+作用 $\CNOT$。）
+\item 判断 $\ket\psi=\half\ket{00}+\half\ket{01}+\half\ket{10}+\half\ket{11}$ 与
+$\ket\phi=\frac{1}{\sqrt2}\ket{00}+\frac{1}{\sqrt2}\ket{11}$ 是否为乘积态；乘积态请写出
+分解。（答：是，$\ket{+}\ket{+}$；否。）
+\item 验证四个贝尔态两两正交且各自归一。（提示：计算
+$\braket{\Phi^+}{\Phi^-}=\half(\braket{00}{00}-\braket{11}{11})=0$，其余交叉项全部为
+$0$。）
+\item 对 $\ket{\Psi^-}=\frac{1}{\sqrt2}(\ket{01}-\ket{10})$ 做贝尔测量（先 $\CNOT$ 后
+$\Hh$），写出每一步状态与最终测量结果。（答：$\CNOT$ 后
+$\frac{1}{\sqrt2}(\ket{01}-\ket{11})=\ket{-}\ket1$，$\Hh$ 后 $\ket{11}$。）
+\item 隐形传态中甲测得 $(m_1,m_2)=(0,1)$：乙手中的状态是什么？应作用什么门？
+（答：$\X\ket\psi$；$\X$。）
+\item 超密编码中甲要发送 $x=01$，她作用什么门？乙最终测得什么？
+（答：$\X$；$(0,1)$。）
+\end{enumerate}
+
+\paragraph*{进阶题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 设 $\ket\psi=\frac{1}{\sqrt2}\ket{00}+\frac{1}{2}\ket{01}+\frac{1}{2}\ket{10}$。
+(1) 只测量第一个比特，求两种结果的概率与测量后状态；(2) 用两种方法（先测后测、直接
+测）求第二个比特得 $1$ 的概率并比较。（答：(1) $\frac34$ 与 $\frac14$，状态分别为
+$\frac{1}{\sqrt{3/4}}\bigl(\frac{1}{\sqrt2}\ket0+\frac12\ket1\bigr)\ot\ket0$ 与
+$\ket1\ot\ket0$；(2) $\frac14$。）
+\item 证明 $\bigl(\frac{\Z\pm\X}{\sqrt2}\bigr)^2=\Id$，从而 $\frac{\Z\pm\X}{\sqrt2}$ 是
+特征值为 $\pm1$ 的合法观测量，并求其特征向量。
+（答：特征向量为 $\cos\frac\pi8\ket0\pm\sin\frac\pi8\ket1$ 及其正交补。）
+\item 用引理 \ref{lem:ch4-bell-exp} 重新推导 CHSH 的四个期望值
+$E_{00}=E_{01}=E_{10}=\frac{1}{\sqrt2}$、$E_{11}=-\frac{1}{\sqrt2}$。（提示：
+$\Tr(\Z\X)=0$ 可直接由 $\Z\X=\pmat{0&1\\-1&0}$ 读出。）
+\item 证明不可克隆定理的一般形式：写出“两边取内积”的详细中间步骤，说明
+$\abs{\braket{e_\psi}{e_\phi}}\le1$ 来自 Cauchy--Schwarz 不等式。
+\item 超密编码：验证甲作用 $\X\Z$ 后两比特态为 $-\ket{\Psi^-}$，并说明“全局相位 $-1$”
+为何不影响乙的测量结果 $11$。（提示：$-1$ 的模方为 $1$，可参考第 3 章命题
+\ref{prop:ch3-globalphase}。）
+\end{enumerate}
+
+\paragraph*{挑战题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 求 $\ket\psi=\frac{3}{2\sqrt5}\ket{00}+\frac{1}{2\sqrt5}\ket{01}
++\frac{1}{2\sqrt5}\ket{10}+\frac{3}{2\sqrt5}\ket{11}$ 的施密特分解，并读出施密特秩。
+（提示：系数矩阵 $A=\frac{1}{2\sqrt5}\pmat{3&1\\1&3}$ 的特征向量是 $\ket{\pm}$；
+答：$\ket\psi=\frac{2}{\sqrt5}\ket{+}\ket{+}+\frac{1}{\sqrt5}\ket{-}\ket{-}$，施密特秩
+$2$。）
+\item （研究性）设想存在克隆机。利用一对共享的贝尔对，设计一个甲乙超光速通信协议，并
+指出它违反了本章哪一条结论、哪一步被不可克隆定理禁止。（提示：参考
+\ref{sec:ch4-bell} 节末尾“为什么不可克隆堵死了最后一条路”的讨论，把“乙克隆自己的
+比特并逐一测量”写成可执行的协议步骤。）
+\end{enumerate}

@@ -1,0 +1,901 @@
+% ======================================================================
+% 第 3 章 量子比特：叠加、测量与布洛赫球
+% ======================================================================
+\chapter{量子比特：叠加、测量与布洛赫球}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 写出量子比特的一般形式 $\ket{\psi}=\alpha\ket0+\beta\ket1$，并解释归一化条件
+  $\abs{\alpha}^2+\abs{\beta}^2=1$ 的概率来历；
+  \item 完整推导布洛赫球参数化，指出六个特殊态在球上的位置，并证明全局相位物理上不可观测；
+  \item 陈述测量公设与 Born 规则，熟练计算测量概率与测量后的状态；
+  \item 用第 2 章谱分解的语言理解可观测量，计算期望值并给出其布洛赫球几何解释；
+  \item 陈述不确定性关系，并用非交换算符的具体例子体会“不可同时确定”；
+  \item 写出薛定谔方程，论证演化必须酉、任何单比特门都是 $2\times2$ 酉矩阵。
+\end{itemize}
+\end{goals}
+
+第 1 章把量子比特描述为“同时携带两个概率幅的比特”，第 2 章又给了我们复数与线性代数
+两件工具。本章把这两个印象合并成一套精确的语言：\emph{量子比特是二维复向量空间里的单位
+向量}。这套语言有四个支柱——状态是什么（\ref{sec:ch3-qubit} 节）、状态长什么样
+（\ref{sec:ch3-bloch} 节）、怎样读取状态（\ref{sec:ch3-measure} 节与
+\ref{sec:ch3-observable} 节）、状态怎样随时间变化（\ref{sec:ch3-evolution} 节）。这四条
+支柱合起来称为量子力学的“公设体系”，全书后续所有内容——量子门、量子算法、纠错、密码——
+都建立在这四块基石之上。
+
+\section{量子比特的定义}\label{sec:ch3-qubit}
+
+\subsection{Dirac 记号与计算基}
+
+回顾第 2 章：一个量子比特的状态空间是二维复向量空间 $\CC^2$，向量写作列向量；内积
+$\braket{\phi}{\psi}=\adj\phi\,\psi$（左矢乘右矢）。我们选一组\textbf{规范正交基}作为
+“坐标轴”：
+\[
+\ket0=\pmat{1\\0},\qquad \ket1=\pmat{0\\1},
+\]
+满足 $\braket{0}{1}=0$、$\braket{0}{0}=\braket{1}{1}=1$。这组基称为\textbf{计算基}
+（computational basis）。记号 $\ket0$ 是物理学家狄拉克发明的“右矢”写法：$|$ 像一个
+向左的箭头，提醒我们它是列向量；对应地 $\bra0$ 是行向量 $\pmat{1&0}$。本书中
+$\ket0,\ket1$ 与列向量 $\pmat{1\\0},\pmat{0\\1}$ 完全是一回事。
+
+\subsection{一般量子态与归一化条件}
+
+经典比特的取值只能是 $0$ 或 $1$。量子比特的一般状态是这两个基向量的\textbf{复线性组合}：
+\begin{equation}
+\ket{\psi}=\alpha\ket0+\beta\ket1=\pmat{\alpha\\\beta},\qquad \alpha,\beta\in\CC .
+\label{eq:ch3-qubit}
+\end{equation}
+其中 $\alpha,\beta$ 称为\textbf{概率幅}（amplitude）。把 \cref{eq:ch3-qubit} 与第 1 章
+双缝实验对照：$\ket0$ 与 $\ket1$ 扮演“两条路径”的角色，$\alpha$ 与 $\beta$ 是两条路径
+各自的振幅，整个量子比特就是“两条路径的相干叠加”。这就是\textbf{叠加}（superposition）
+一词的准确含义：\emph{状态本身同时携带两个概率幅}，而不是“同时取值 $0$ 和 $1$”这种
+含糊的说法。
+
+\begin{definition}[量子比特]
+一个\textbf{量子比特}（qubit）是二维复向量空间 $\CC^2$ 中的一个单位向量，即形如
+\cref{eq:ch3-qubit} 且满足
+\begin{equation}
+\abs{\alpha}^2+\abs{\beta}^2=1
+\label{eq:ch3-normalize}
+\end{equation}
+的态。当以计算基测量它时，得到结果 $0$ 的概率是 $\abs{\alpha}^2$，得到结果 $1$ 的概率是
+$\abs{\beta}^2$。
+\end{definition}
+
+为什么要加 \cref{eq:ch3-normalize} 这条“归一化条件”？来历有二，两者互为印证。第一，
+\textbf{概率解释}：由第 1 章“强度等于振幅的模方”的实验事实，$\abs{\alpha}^2$ 与
+$\abs{\beta}^2$ 应解释为测量得到 $0$ 与 $1$ 的概率。而第 2 章的概率公理要求所有可能
+结果的概率之和等于 $1$，于是必须有 $\abs{\alpha}^2+\abs{\beta}^2=1$。第二，\textbf{向量
+语言}：利用内积的性质（第 2 章定义 \cref{def:inner} 的共轭线性性），
+\[
+\braket{\psi}{\psi}=\conj\alpha\alpha+\conj\beta\beta=\abs{\alpha}^2+\abs{\beta}^2,
+\]
+即归一化条件等价于“$\ket\psi$ 是单位向量（长度为 $1$）”。所以这句话值得反复默念：
+\emph{量子态是单位向量，概率是振幅的模方，模方之和为 $1$ 正是“向量长度为 $1$”}。任何
+一个非零向量 $\ket v$ 都可以通过“除以自己的长度”变成单位向量：$\ket v/\norm{v}$，称为
+\textbf{归一化}。
+
+\begin{qexample}{归一化与测量概率}
+已知 $\ket v=(1+\im)\ket0+(1-\im)\ket1$。(1) 把它归一化成合法的量子态；(2) 求测量得到
+$0$、$1$ 的概率；(3) 判断它与 $\ket{-i}=\frac{1}{\sqrt2}(\ket0-\im\ket1)$ 是否物理相同。
+\sikao{归一化就是“除以长度”；概率用模方公式；判断物理相同先看两个态是否只差一个模长为
+$1$ 的复数因子。}
+\jiexi
+(1) 先算长度平方：
+\[
+\norm{v}^2=\abs{1+\im}^2+\abs{1-\im}^2=(1^2+1^2)+(1^2+1^2)=4,
+\]
+故 $\norm{v}=2$，归一化得
+\[
+\ket{\psi}=\frac{(1+\im)\ket0+(1-\im)\ket1}{2}
+=\frac{1+\im}{2}\ket0+\frac{1-\im}{2}\ket1 .
+\]
+(2) 由 Born 规则：
+\[
+\Prb(0)=\abs{\frac{1+\im}{2}}^2=\frac{2}{4}=\frac12,\qquad
+\Prb(1)=\abs{\frac{1-\im}{2}}^2=\frac12 .
+\]
+(3) 由第 2 章欧拉公式，$\frac{1+\im}{2}=\frac{\e^{\im\pi/4}}{\sqrt2}$ 且
+$\frac{1-\im}{2}=\frac{\e^{-\im\pi/4}}{\sqrt2}$，于是
+\[
+\ket{\psi}=\frac{\e^{\im\pi/4}}{\sqrt2}\ket0+\frac{\e^{-\im\pi/4}}{\sqrt2}\ket1
+=\e^{\im\pi/4}\cdot\frac{\ket0+\e^{-\im\pi/2}\ket1}{\sqrt2}
+=\e^{\im\pi/4}\ket{-i},
+\]
+即 $\ket\psi$ 与 $\ket{-i}$ 只差一个全局相位 $\e^{\im\pi/4}$。下一节我们将证明这种差异
+物理上不可观测，故二者是同一个物理状态。
+\pingzhu{这个例子演示了量子计算的日常动作：\emph{归一化}与\emph{提全局相位}。以后每次
+写出一个态，第一反应都应是“检查归一化”，第二反应是“能提的全局相位先提出来”。}
+\end{qexample}
+
+\begin{qnotice}{模方公式：从第 2 章带来的高频工具}
+计算 $\abs{\alpha}^2$ 时永远不要手算实部虚部平方和，而是用恒等式
+$\abs{z}^2=z\conj z$。例如 $\abs{1+\im}^2=(1+\im)(1-\im)=2$。这一条将在本章测量概率、
+第 4 章部分测量、第 5 章门作用中被使用上百次。
+\end{qnotice}
+
+\subsection{与经典比特的对照}
+
+把上面的定义与经典比特并排比较，差别一目了然。
+
+\begin{table}[htbp]
+\centering
+\caption{经典比特与量子比特的对照}
+\label{tab:ch3-bit-vs-qubit}
+\begin{tabular}{@{}p{2.9cm}p{5.4cm}p{5.9cm}@{}}
+\toprule
+比较项 & 经典比特 & 量子比特 \\
+\midrule
+状态集合 & $x\in\{0,1\}$，非此即彼 & $\alpha\ket0+\beta\ket1$，
+连续无穷多个（单位球面） \\
+读取 & 读出确定的值，不破坏状态 & 结果随机（概率 $\abs{\alpha}^2,\abs{\beta}^2$），
+状态被\textbf{坍缩} \\
+复制 & 可以任意复制 & 未知状态一般不可复制（不可克隆定理，第 4 章） \\
+每次测量信息量 & 1 比特 & 至多读出 1 比特，但叠加与相位提供更丰富的\textbf{操纵}自由度 \\
+演化 & 保持取值 $0/1$ 不变 & $2\times2$ 酉矩阵（对应球面上的旋转，\ref{sec:ch3-evolution} 节） \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\cref{tab:ch3-bit-vs-qubit} 里有两个值得先记住的要点。其一，\emph{量子比特每次测量最多
+只能给出 1 比特信息}：测量结果非 $0$ 即 $1$。量子比特的威力不在于“一次读出更多”，而在于
+\emph{叠加与相位允许算法在测量之前对概率幅做经典无法仿效的干涉操纵}——把概率聚焦到想要
+的结果上（第 6--9 章的算法全是如此）。其二，读取量子比特会破坏它：测量之后原来的
+$\alpha,\beta$ 就消失了（\ref{sec:ch3-measure} 节），这既是量子力学的限制，也是量子密码
+安全性的来源（第 13 章）。
+
+\section{布洛赫球：把量子比特画出来}\label{sec:ch3-bloch}
+
+\subsection{从四个实参数到两个：参数化推导}
+
+\cref{eq:ch3-qubit} 里有两个复数 $\alpha,\beta$，合起来是 $4$ 个实参数。归一化条件
+\cref{eq:ch3-normalize} 削掉 $1$ 个，还剩 $3$ 个；而一个物理状态只需要 $2$ 个实参数——
+就像地球表面上的点只需经纬度两个数。剩下的那个参数藏在哪里？让我们把推导完整走一遍，
+每一笔都有目的。
+
+\textbf{第 1 步（极坐标）}：把两个振幅写成模长乘相位（第 2 章欧拉公式）：
+\[
+\alpha=r_0\,\e^{\im\varphi_0},\qquad \beta=r_1\,\e^{\im\varphi_1},
+\qquad r_0,r_1\ge0 .
+\]
+\textbf{第 2 步（归一化削掉一个参数）}：\cref{eq:ch3-normalize} 化为
+$r_0^2+r_1^2=1$。这是单位圆方程，回忆高中三角恒等式 $\cos^2x+\sin^2x=1$，可以唯一地写成
+\[
+r_0=\cos\frac{\theta}{2},\qquad r_1=\sin\frac{\theta}{2},\qquad 0\le\theta\le\pi,
+\]
+（$\theta$ 取 $[0,\pi]$ 即可覆盖所有非负的 $r_0,r_1$；为什么用 $\theta/2$ 而非 $\theta$，
+\ref{subsec:ch3-special} 节会给出必须如此的理由）。
+\textbf{第 3 步（合并相位）}：代入并整理，
+\[
+\ket{\psi}=\e^{\im\varphi_0}\Bigl(\cos\frac{\theta}{2}\ket0+\e^{\im(\varphi_1-\varphi_0)}\sin\frac{\theta}{2}\ket1\Bigr),
+\]
+记 $\gamma=\varphi_0$、$\varphi=\varphi_1-\varphi_0$，就得到
+\begin{equation}
+\ket{\psi}=\e^{\im\gamma}\Bigl(\cos\frac{\theta}{2}\ket0+\e^{\im\varphi}\sin\frac{\theta}{2}\ket1\Bigr),
+\qquad 0\le\theta\le\pi,\quad 0\le\varphi<2\pi .
+\label{eq:ch3-bloch}
+\end{equation}
+\textbf{第 4 步（丢弃全局相位）}：\cref{eq:ch3-bloch} 最前面的因子 $\e^{\im\gamma}$ 称为
+\textbf{全局相位}。下一小节将证明它不产生任何可观测效应，于是每个量子比特都可以等价地写成
+\begin{equation}
+\ket{\psi}=\cos\frac{\theta}{2}\ket0+\e^{\im\varphi}\sin\frac{\theta}{2}\ket1 .
+\label{eq:ch3-bloch-standard}
+\end{equation}
+现在恰好剩下 $2$ 个实参数 $(\theta,\varphi)$——与直觉一致。把它们解释成球坐标：把
+$(\theta,\varphi)$ 看成单位球面上一点的极角与方位角，
+\begin{equation}
+\vec n=\bigl(\sin\theta\cos\varphi,\ \sin\theta\sin\varphi,\ \cos\theta\bigr) .
+\label{eq:ch3-blochvec}
+\end{equation}
+这个单位球称为\textbf{布洛赫球}（Bloch sphere），向量 $\vec n$ 称为\textbf{布洛赫向量}。
+\emph{每个量子比特（纯态）对应布洛赫球面上的一个点，反之亦然}，如 \cref{fig:ch3-bloch}
+所示。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.5]
+  % 布洛赫球：vx=(0.866,-0.5), vy=(-0.5,-0.866), vz=(0,1) 的斜投影，半径 R=1.5
+  \draw[fill=qbg] (0,0) circle (1.5);
+  % 赤道（x-y 平面上的单位圆）
+  \begin{scope}[cm={0.866,-0.5,-0.5,-0.866,(0,0)}]
+    \draw[dashed,qgray] (0,0) ellipse (1.5 and 1.5);
+  \end{scope}
+  % 坐标轴
+  \draw[-{Stealth},qblue,thick] (0,0) -- (0,1.62) node[above] {$z$};
+  \draw[-{Stealth},qblue,thick] (0,0) -- (1.4,-0.81) node[right] {$x$};
+  \draw[-{Stealth},qblue,thick] (0,0) -- (-0.78,-1.35) node[below left] {$y$};
+  % 六个特殊态
+  \fill[qdeep] (0,1.5) circle (1.1pt) node[above right,font=\small] {$\ket0$};
+  \fill[qdeep] (0,-1.5) circle (1.1pt) node[below right,font=\small] {$\ket1$};
+  \fill[qdeep] (1.3,-0.75) circle (1.1pt) node[right,font=\small] {$\ket{+}$};
+  \fill[qdeep] (-1.3,0.75) circle (1.1pt) node[left,font=\small] {$\ket{-}$};
+  \fill[qdeep] (-0.75,-1.3) circle (1.1pt) node[below left,font=\small] {$\ket{+\im}$};
+  \fill[qgray] (0.75,1.3) circle (1.1pt) node[above right,font=\small] {$\ket{-\im}$（背面）};
+  % 一般态：theta=55°, phi=60° 的投影 (0, -0.368)
+  \draw[dashed,qgray] (0,0.86) -- (0,-0.368);
+  \draw[-{Stealth},qdeep,very thick] (0,0) -- (0.0,-0.368);
+  \fill[qdeep] (0.0,-0.368) circle (1.3pt) node[right,xshift=0.12cm,font=\small] {$\ket{\psi}$};
+  % 角度弧线
+  \draw[dashed,qorange] (0,-0.75) arc (-90:90:0.75);
+  \node[qorange,font=\small] at (0.92,0.05) {$\theta$};
+  \draw[dashed,qorange] (0,-0.5) arc (-90:-30:0.5);
+  \node[qorange,font=\small] at (0.34,-0.55) {$\varphi$};
+\end{tikzpicture}
+\caption{布洛赫球：北极是 $\ket0$、南极是 $\ket1$；赤道上依次是 $\ket{+}$（$x$ 正向）、
+$\ket{+\im}$（$y$ 正向）、$\ket{-}$（$x$ 负向）、$\ket{-\im}$（$y$ 负向，图中在球背面）。
+一般态 $\ket{\psi}=\cos\frac\theta2\ket0+\e^{\im\varphi}\sin\frac\theta2\ket1$ 由极角
+$\theta$ 与方位角 $\varphi$ 定位；虚线为其在 $z$ 轴上的投影。}
+\label{fig:ch3-bloch}
+\end{figure}
+
+\begin{qmethod}{参数计数：自由度守恒}
+推导 \cref{eq:ch3-bloch-standard} 的每一步都在“数数”：先数出所有实参数（$4$ 个），再逐一
+清点约束（归一化 $1$ 个、全局相位 $1$ 个），剩下的就是真正的物理自由度（$2$ 个）。这个
+“先数参数、再数约束、差值即自由度”的思路在物理与信息科学中无处不在——例如第 4 章数
+$n$ 比特态的参数个数、第 9 章分析算法需要多少次询问，用的都是同一件工具。
+\end{qmethod}
+
+\subsection{全局相位与相对相位}
+
+上一节第 4 步“大胆丢掉了 $\e^{\im\gamma}$”，这个动作必须有个交代。
+
+\begin{proposition}[全局相位的物理无关性]\label{prop:ch3-globalphase}
+设 $\gamma\in\RR$。态 $\ket\psi$ 与 $\e^{\im\gamma}\ket\psi$ 在任何测量下给出完全相同的
+概率分布，因此描述同一个物理状态。
+\end{proposition}
+
+\begin{proof}
+任取一组规范正交基 $\{\ket{b_j}\}$ 作为测量基。由 Born 规则，在态
+$\e^{\im\gamma}\ket\psi$ 上测得 $b_j$ 的概率为
+\[
+\Prb(b_j)=\abs{\braket{b_j}{\e^{\im\gamma}\psi}}^2
+=\abs{\e^{\im\gamma}}^2\abs{\braket{b_j}{\psi}}^2
+=\abs{\braket{b_j}{\psi}}^2,
+\]
+最后一步用到 $\abs{\e^{\im\gamma}}=1$（欧拉公式）。这与在态 $\ket\psi$ 上测得 $b_j$ 的
+概率完全相同。测量基是任意的，所以\textbf{任何}实验——现在做的、将来做的——都分辨不出这
+两个态。
+\end{proof}
+
+\begin{qnotice}{全局相位不可观测，相对相位可以}
+丢掉的是\textbf{整体}因子 $\e^{\im\gamma}$。两个振幅\textbf{之间}的相位差
+$\varphi=\varphi_1-\varphi_0$ 绝对不能丢——它是可观测的。以
+$\ket{\psi_\varphi}=\frac{1}{\sqrt2}\bigl(\ket0+\e^{\im\varphi}\ket1\bigr)$ 为例：在计算
+基下测量，$\Prb(0)=\Prb(1)=\frac12$ 与 $\varphi$ 无关；但换成在基 $\{\ket{+},\ket{-}\}$
+下测量（\ref{sec:ch3-observable} 节将说明如何实现），
+\[
+\Prb(+)=\abs{\braket{+}{\psi_\varphi}}^2
+=\abs{\frac{1+\e^{\im\varphi}}{2}}^2
+=\frac{(1+\e^{\im\varphi})(1+\e^{-\im\varphi})}{4}
+=\frac{2+\e^{\im\varphi}+\e^{-\im\varphi}}{4}
+=\frac{1+\cos\varphi}{2},
+\]
+随 $\varphi$ 从 $1$（$\varphi=0$）连续变化到 $0$（$\varphi=\pi$）。\emph{把
+$\ket{+}$ 翻成 $\ket{-}$ 不需要动任何振幅的模长，只需转动相对相位}。相对相位正是第 1 章
+干涉项 $2\Re(\conj{A_1}A_2)$ 在量子比特身上的化身，也是量子算法干涉“调相”的原材料。
+\end{qnotice}
+
+\subsection{特殊态的位置与 $\theta/2$ 之谜}\label{subsec:ch3-special}
+
+用 \cref{eq:ch3-bloch-standard} 逐一核对六个常用特殊态在球上的位置：
+
+\begin{itemize}
+  \item $\ket0$：$\theta=0$，北极；$\ket1$：$\theta=\pi$，南极。
+  \item $\ket{+}=\frac{1}{\sqrt2}(\ket0+\ket1)$：$\theta=\frac\pi2,\ \varphi=0$，
+  赤道上 $x$ 轴正向。
+  \item $\ket{-}=\frac{1}{\sqrt2}(\ket0-\ket1)$：$\theta=\frac\pi2,\ \varphi=\pi$，
+  赤道上 $x$ 轴负向（$\e^{\im\pi}=-1$）。
+  \item $\ket{+\im}=\frac{1}{\sqrt2}(\ket0+\im\ket1)$：$\theta=\frac\pi2,\
+  \varphi=\frac\pi2$，赤道上 $y$ 轴正向（$\e^{\im\pi/2}=\im$）。
+  \item $\ket{-\im}=\frac{1}{\sqrt2}(\ket0-\im\ket1)$：$\theta=\frac\pi2,\
+  \varphi=\frac{3\pi}{2}$，赤道上 $y$ 轴负向（$\e^{3\im\pi/2}=-\im$）。
+\end{itemize}
+
+六个点如 \cref{fig:ch3-bloch} 所示：$z$ 轴两端是计算基，$x$ 轴两端是 $\ket{\pm}$，$y$ 轴
+两端是 $\ket{\pm\im}$。这个排布必须死记到“看见就能画出”的程度——第 5 章所有单比特门都会
+被解释成布洛赫球上的旋转，而判断一个门“绕哪根轴转多少度”，靠的就是这些锚点。
+
+现在解释参数化里那个看似别扭的 $\theta/2$。答案与一个几何事实绑定在一起：
+
+\begin{proposition}[对径点互为正交]\label{prop:ch3-antipodal}
+设 $\ket\psi$ 的布洛赫向量为 $\vec n$，则与 $\ket\psi$ 正交的（唯一的）态，其布洛赫向量
+恰为 $-\vec n$。即：\emph{正交 $\Leftrightarrow$ 对径}。
+\end{proposition}
+
+\begin{proof}
+$\vec n$ 的对径点 $-\vec n$ 对应的参数是 $(\pi-\theta,\ \varphi+\pi)$（验证：
+$\sin(\pi-\theta)=\sin\theta$ 而 $\cos(\pi-\theta)=-\cos\theta$，方位角差 $\pi$）。计算
+两个态的内积：
+\begin{align*}
+\braket{\psi(\theta,\varphi)}{\psi(\pi-\theta,\varphi+\pi)}
+&=\cos\frac{\theta}{2}\cos\frac{\pi-\theta}{2}
+ +\e^{\im\varphi}\conj{\bigl(\e^{\im(\varphi+\pi)}\bigr)}\,
+  \sin\frac{\theta}{2}\sin\frac{\pi-\theta}{2}\\
+&=\cos\frac{\theta}{2}\sin\frac{\theta}{2}+\e^{-\im\pi}\sin\frac{\theta}{2}\cos\frac{\theta}{2}\\
+&=\cos\frac{\theta}{2}\sin\frac{\theta}{2}-\sin\frac{\theta}{2}\cos\frac{\theta}{2}=0 .
+\end{align*}
+（其中用到 $\cos\frac{\pi-\theta}{2}=\sin\frac\theta2$、$\sin\frac{\pi-\theta}{2}
+=\cos\frac\theta2$ 以及 $\e^{-\im\pi}=-1$。）反过来，若两个态正交，则它们的布洛赫向量
+对径——这留作习题 3.9。
+\end{proof}
+
+所以 $\theta/2$ 是\textbf{逼出来的}：若不用 $\theta/2$，对径点（相差 $\pi$）就不会正交，
+而“正交的态对应球上最远的点”这条几何直觉就无法成立。物理上，这一半角来自自旋
+$\half$ 粒子“转 $4\pi$ 才回到自身”的深刻性质，我们将在第 5 章旋转门处再次遇见它。
+
+\begin{qexample}{从态读参数}
+求 $\ket{\psi}=\frac{1+\im}{2}\ket0+\frac{1}{\sqrt2}\ket1$ 的布洛赫参数与布洛赫向量。
+\sikao{先提全局相位，再让 $\cos\frac\theta2$ 与模长对号、$\e^{\im\varphi}$ 与相对相位
+对号。}
+\jiexi
+\[
+\ket{\psi}=\e^{\im\pi/4}\Bigl(\frac{1}{\sqrt2}\ket0+\e^{-\im\pi/4}\cdot\frac{1}{\sqrt2}\ket1\Bigr)
+\]
+与 \cref{eq:ch3-bloch} 对照：$\cos\frac\theta2=\frac{1}{\sqrt2}$，故 $\frac\theta2
+=\frac\pi4$，$\theta=\frac\pi2$；又 $\e^{\im\varphi}\sin\frac\theta2
+=\e^{\im\varphi}\frac{1}{\sqrt2}$ 应与 $\e^{-\im\pi/4}\frac{1}{\sqrt2}$ 相等，故
+$\e^{\im\varphi}=\e^{-\im\pi/4}$，$\varphi=\frac{7\pi}{4}$。布洛赫向量
+$\vec n=\bigl(\cos\frac{7\pi}{4},\sin\frac{7\pi}{4},0\bigr)
+=\bigl(\frac{1}{\sqrt2},-\frac{1}{\sqrt2},0\bigr)$。
+\pingzhu{同一个态也可以先分解成
+$\ket{\psi}=\e^{\im\pi/4}\cdot\frac{1}{\sqrt2}\bigl(\ket0+\e^{-\im\pi/4}\ket1\bigr)$，
+此时 $\varphi$ 直接读出为 $-\frac\pi4\equiv\frac{7\pi}{4}$，与上面的答案一致。注意
+$\varphi$ 的数值依赖“先提哪一个全局相位”，但布洛赫向量 $\vec n$ 不依赖这个选择——两种
+写法都落在同一点 $\bigl(\frac{1}{\sqrt2},-\frac{1}{\sqrt2},0\bigr)$。这正是
+命题 \ref{prop:ch3-globalphase} 的几何说法：全局相位的选择不影响球上的位置。}
+\end{qexample}
+
+\begin{qexample}{从参数写态}
+求布洛赫向量为 $\vec n=\bigl(0,\frac{\sqrt3}{2},\frac12\bigr)$ 的量子比特。
+\sikao{由 $n_z$ 反解 $\theta$，由 $n_x,n_y$ 反解 $\varphi$，再代回参数化形式。}
+\jiexi
+$\cos\theta=\frac12$ 且 $\theta\in[0,\pi]$，故 $\theta=\frac\pi3$；由
+$\sin\theta\cos\varphi=0$ 与 $\sin\theta\sin\varphi=\frac{\sqrt3}{2}>0$ 得
+$\cos\varphi=0,\ \sin\varphi=1$，即 $\varphi=\frac\pi2$。代回
+\cref{eq:ch3-bloch-standard}：
+\[
+\ket{\psi}=\cos\frac{\pi}{6}\ket0+\e^{\im\pi/2}\sin\frac{\pi}{6}\ket1
+=\frac{\sqrt3}{2}\ket0+\frac{\im}{2}\ket1 .
+\]
+\pingzhu{检验：$\abs{\frac{\sqrt3}{2}}^2+\abs{\frac{\im}{2}}^2=\frac34+\frac14=1$，
+归一化成立。这个“从坐标写状态”的动作，第 5 章将反向使用——给定一个门，先看它把
+$\vec n$ 转到哪里，再读出它作用在状态上的结果。}
+\end{qexample}
+
+\begin{remark}
+布洛赫球面是\textbf{纯态}（pure state）的家。若一个量子系统处于若干纯态的\textbf{经典
+随机混合}（如“一半概率是 $\ket0$、一半概率是 $\ket1$”），它对应球\textbf{内部}的点。
+这类“混合态”需要密度矩阵描述，将在第 10 章系统讨论。
+\end{remark}
+
+\section{测量公设}\label{sec:ch3-measure}
+
+\subsection{投影测量公设}
+
+第 1 章说过测量会“坍缩”，现在把它写成严格的公设。回忆第 2 章：投影算符 $P$ 满足
+$P^2=P$（幂等）且 $\adj P=P$（Hermitian），其特征值只能是 $0$ 或 $1$，天生适合描述
+“是/否”型问题。
+
+\begin{axiom}[投影测量公设]\label{axiom:ch3-measure}
+设 $\ket\psi$ 为被测状态。一次（投影）测量由一族正交投影算符 $\{P_m\}$ 描述，满足
+\[
+\adj{P_m}=P_m,\qquad P_mP_n=\delta_{mn}P_m,\qquad \sum_m P_m=\Id .
+\]
+测量结果随机地取某个指标 $m$，得到结果 $m$ 的概率为
+\begin{equation}
+\Prb(m)=\braket{\psi}{P_m\ket{\psi}},
+\label{eq:ch3-born}
+\end{equation}
+测量后的状态\textbf{坍缩}为
+\begin{equation}
+\ket{\psi}\ \longrightarrow\ \frac{P_m\ket{\psi}}{\sqrt{\Prb(m)}} .
+\label{eq:ch3-collapse}
+\end{equation}
+若 $\{P_m\}$ 都是秩一投影 $P_m=\proj{m}$（$\{\ket m\}$ 为一组规范正交基），则
+\cref{eq:ch3-born} 化为 \textbf{Born 规则}
+\begin{equation}
+\Prb(m)=\braket{\psi}{\proj{m}\ket{\psi}}=\abs{\braket{m}{\psi}}^2,
+\label{eq:ch3-bornrank1}
+\end{equation}
+测量后的状态坍缩到 $\ket m$（至多差一个全局相位）。
+\end{axiom}
+
+在计算基下测量单量子比特，就是取 $P_0=\proj0$、$P_1=\proj1$。此时
+$\braket{0}{\psi}=\alpha$、$\braket{1}{\psi}=\beta$，于是
+$\Prb(0)=\abs\alpha^2$、$\Prb(1)=\abs\beta^2$——与 \cref{sec:ch3-qubit} 节的定义完全
+接轨。注意 $\braket{\psi}{0}=\conj{\braket{0}{\psi}}=\conj\alpha$，所以
+$\braket{\psi}{\proj0\ket{\psi}}=\braket{\psi}{0}\braket{0}{\psi}
+=\conj\alpha\,\alpha=\abs\alpha^2$。
+
+\subsection{Born 规则的来历与重复测量}
+
+“为什么概率是模方”这个问题，在高中知识范围内可以给出三层回答。第一层是\textbf{实验}：
+1926 年玻恩（M.~Born）提出“粒子出现在某处的概率正比于波函数模方”，随即被无数散射实验
+证实，他也因此获得 1954 年诺贝尔物理学奖。第二层是\textbf{自洽性}：第 1 章双缝干涉告诉
+我们强度必须由“先加振幅再取模方”得到；若概率直接等于振幅（而非模方），负的或复的振幅
+将无法解释。第三层是更深的结果（Gleason 定理，1957）：在“测量由投影算符描述、概率只依赖
+状态”的框架下，\emph{模方是唯一可能}的概率规则。本教材把 Born 规则作为公设使用，不展开
+第三层。
+
+\begin{theorem}[重复测量]\label{thm:ch3-repeat}
+对同一状态连续做两次相同的投影测量，第二次的结果必然与第一次相同（概率 $1$）。
+\end{theorem}
+
+\begin{proof}
+第一次测量得到 $m$ 后，状态是 $\frac{P_m\ket{\psi}}{\sqrt{\Prb(m)}}$。第二次测量得到
+$m'$ 的概率为
+\[
+\frac{\braket{\psi}{P_m P_{m'} P_m\ket{\psi}}}{\Prb(m)}
+=\frac{\braket{\psi}{\delta_{mm'}P_m\ket{\psi}}}{\Prb(m)}
+=\delta_{mm'},
+\]
+其中第一步用了 $\adj{P_m}=P_m$ 与 $P_mP_{m'}=\delta_{mm'}P_m$（投影的幂等与正交性）。
+故 $m'=m$ 的概率为 $1$。
+\end{proof}
+
+\begin{qexample}{测量概率与测量后状态}
+对状态 $\ket{\psi}=\frac35\ket0+\frac{4\im}{5}\ket1$ 做计算基测量。(1) 求两种结果的概率；
+(2) 写出测量后的状态；(3) 若测得 $0$，紧接着再测一次，结果如何？(4) 计算
+$\avg{\Z}$。
+\sikao{概率用 \cref{eq:ch3-bornrank1}；坍缩用 \cref{eq:ch3-collapse} 后归一化；
+重复测量用定理 \ref{thm:ch3-repeat}；期望值先算概率再加权。}
+\jiexi
+(1) $\alpha=\frac35,\ \beta=\frac{4\im}{5}$：
+\[
+\Prb(0)=\abs{\frac35}^2=\frac{9}{25},\qquad
+\Prb(1)=\abs{\frac{4\im}{5}}^2=\frac{16}{25} .
+\]
+(2) 测得 $0$ 后状态坍缩为 $\ket0$；测得 $1$ 后坍缩为 $\ket1$。
+(3) 若第一次测得 $0$，状态已是 $\ket0$，由定理 \ref{thm:ch3-repeat} 或直接计算
+$\Prb(0)=\abs{\braket{0}{0}}^2=1$：第二次必得 $0$。
+(4) $\Z$ 的特征值为 $+1,-1$（对应 $\ket0,\ket1$，见第 2 章例题），期望值即
+“结果乘概率再相加”：
+\[
+\avg{\Z}=(+1)\cdot\frac{9}{25}+(-1)\cdot\frac{16}{25}=-\frac{7}{25} .
+\]
+\pingzhu{注意 (4) 里 $\avg{\Z}$ 是\textbf{多次独立重复实验的平均}，不是某一次的结果。
+单次测量只会给出 $+1$ 或 $-1$，永远测不出 $-\frac{7}{25}$；这个数只存在于统计中。}
+\end{qexample}
+
+\begin{qexample}{在 $X$ 基下的测量}
+在规范正交基 $\{\ket{+},\ket{-}\}$ 下测量 $\ket{\psi}=\ket{+\im}
+=\frac{1}{\sqrt2}(\ket0+\im\ket1)$，求概率与测量后状态。
+\sikao{取 $P_+=\proj{+}$、$P_-=\proj{-}$，用 \cref{eq:ch3-bornrank1} 直接算内积模方。}
+\jiexi
+\[
+\braket{+}{\psi}=\frac{1}{\sqrt2}\cdot\frac{1}{\sqrt2}\bigl(\bra0+\bra1\bigr)
+\bigl(\ket0+\im\ket1\bigr)
+=\frac{1}{2}\bigl(\braket{0}{0}+\im\braket{1}{1}\bigr)=\frac{1+\im}{2},
+\]
+（交叉项 $\braket{0}{1}=\braket{1}{0}=0$），故
+$\Prb(+)=\abs{\frac{1+\im}{2}}^2=\frac12$；同理 $\Prb(-)=\frac12$。测量后状态分别为
+$\ket{+}$ 与 $\ket{-}$。
+\pingzhu{对比：同一个 $\ket{+\im}$ 在计算基下测量也是“五五开”，但坍缩到 $\ket0$ 或
+$\ket1$。\emph{换一组测量基，概率分布与坍缩目标全部改变}——这就是
+\cref{sec:ch3-observable} 节“换基测量”的主题。另注意本例概率与 $\im$ 的相位无关，
+正是“全局相位不可观测”与“$Z$ 测量只看到模方”的双重体现。}
+\end{qexample}
+
+\section{可观测量、期望值与不确定性}\label{sec:ch3-observable}
+
+\subsection{可观测量与谱分解}
+
+\begin{definition}[可观测量]
+物理上可测量的量（“可观测量”，observable）用 Hermitian 算符 $A$（$\adj A=A$）描述。
+由第 2 章谱定理 \cref{thm:spectral}，$A$ 可谱分解为
+\[
+A=\sum_m \lambda_m P_m,
+\]
+其中 $\lambda_m$ 是 $A$ 的（互不相同的）实特征值，$P_m$ 是到 $\lambda_m$ 的特征子空间的
+投影。测量 $A$ 就是执行公设 \ref{axiom:ch3-measure} 中由 $\{P_m\}$ 规定的投影测量：
+结果只能是某个特征值 $\lambda_m$，概率为 $\Prb(m)=\braket{\psi}{P_m\ket{\psi}}$。
+\end{definition}
+
+换句话说：\emph{谱分解把“测量”翻译成了“按特征空间投影”}。以 $\Z=\proj0-\proj1$ 为例
+（第 2 章已算过它的谱分解），测量 $\Z$ 恰好就是在计算基下测量，结果 $+1$ 对应 $\ket0$、
+$-1$ 对应 $\ket1$。若特征值有重复，则结果只告诉我们“落在哪个特征子空间里”，这正是
+$P_m$ 取秩大于 $1$ 的情形（单个量子比特上秩 $2$ 的 $P$ 只有 $\Id$，对应“必得 $\lambda$”
+的平凡测量）。
+
+\subsection{期望值及其布洛赫球几何}
+
+期望值把随机结果浓缩成一个数。设 $A=\sum_m\lambda_m P_m$，用公设
+\ref{axiom:ch3-measure} 的结果，
+\begin{equation}
+\avg{A}=\sum_m \lambda_m\Prb(m)
+=\sum_m\lambda_m\braket{\psi}{P_m\ket{\psi}}
+=\braket{\psi}{\Bigl(\sum_m\lambda_m P_m\Bigr)\ket{\psi}}
+=\braket{\psi}{A\ket{\psi}} .
+\label{eq:ch3-expectation}
+\end{equation}
+（第二步是谱分解的代入，第三步是内积对第二个因子的线性性。）这就是期望值公式
+$\avg{A}=\braket{\psi}{A\ket{\psi}}$ 的来历——它不是什么新公设，而是“结果乘概率求和”
+这一高中定义与谱分解的直接推论。
+
+对一般态 \cref{eq:ch3-bloch-standard} 计算三个 Pauli 观测量的期望值：
+
+\begin{proposition}[Pauli 期望值的布洛赫几何]\label{prop:ch3-pauli-exp}
+设 $\ket{\psi}=\cos\frac\theta2\ket0+\e^{\im\varphi}\sin\frac\theta2\ket1$，则
+\begin{equation}
+\avg{\Z}=\cos\theta=\abs{\alpha}^2-\abs{\beta}^2,
+\label{eq:ch3-avgZ}
+\end{equation}
+\begin{equation}
+\avg{\X}=\sin\theta\cos\varphi,\qquad \avg{\Y}=\sin\theta\sin\varphi .
+\label{eq:ch3-avgXY}
+\end{equation}
+即布洛赫向量 $\vec n=\bigl(\avg{\X},\avg{\Y},\avg{\Z}\bigr)$：\emph{布洛赫向量就是三个
+Pauli 观测量的期望值向量}。
+\end{proposition}
+
+\begin{proof}
+先证 \cref{eq:ch3-avgZ}。$\Z\ket{\psi}=\alpha\ket0-\beta\ket1$，故
+\[
+\avg{\Z}=\braket{\psi}{\Z\ket{\psi}}
+=\bigl(\conj\alpha\bra0+\conj\beta\bra1\bigr)\bigl(\alpha\ket0-\beta\ket1\bigr)
+=\abs{\alpha}^2-\abs{\beta}^2
+=\cos^2\frac\theta2-\sin^2\frac\theta2=\cos\theta,
+\]
+最后一步是半角公式 $\cos^2x-\sin^2x=\cos2x$。再证 \cref{eq:ch3-avgXY} 中的第一式：
+$\X\ket{\psi}=\alpha\ket1+\beta\ket0$，
+\[
+\avg{\X}=\conj\alpha\,\beta+\conj\beta\,\alpha=2\Re\bigl(\conj\alpha\,\beta\bigr)
+=2\Re\Bigl(\cos\frac\theta2\cdot\e^{\im\varphi}\sin\frac\theta2\Bigr)
+=2\sin\frac\theta2\cos\frac\theta2\cos\varphi=\sin\theta\cos\varphi .
+\]
+其中倒数第二步：$\Re(\e^{\im\varphi})=\cos\varphi$，最后一步用二倍角公式
+$2\sin x\cos x=\sin2x$。$\avg{\Y}$ 的计算完全平行，只是取虚部
+（$\Im(\e^{\im\varphi})=\sin\varphi$），留作习题 3.5 的同型练习。
+\end{proof}
+
+这个命题把抽象的期望值变成了看得见的几何：\emph{$\avg{\Z}$ 就是布洛赫向量在 $z$ 轴上
+的投影}。北极 $\ket0$ 处 $\avg{\Z}=1$，南极 $\ket1$ 处 $\avg{\Z}=-1$，赤道上
+$\avg{\Z}=0$——测量结果虽然只能取 $\pm1$，但\textbf{期望值}却可以连续地取遍
+$[-1,1]$，它刻画的是“偏向哪一极的程度”。
+
+一个结果随机性的大小由\textbf{标准差}度量。沿用高中“方差”的定义并翻译到算符语言：
+$\Delta A=\sqrt{\avg{A^2}-\avg{A}^2}$（$\avg{A^2}=\braket{\psi}{A^2\ket{\psi}}$）。
+例如 $\Z^2=\Id$，故对任意态
+\[
+\Delta Z=\sqrt{1-\cos^2\theta}=\abs{\sin\theta},
+\]
+恰是布洛赫向量在赤道平面上的投影长度。$\ket0$ 处 $\Delta Z=0$（$Z$ 测量结果完全确定），
+$\ket{+}$ 处 $\Delta Z=1$（结果 $+1,-1$ 完全随机且各半）。
+
+\subsection{换基测量}
+
+“测量 $\X$”如何实际操作？由谱分解，$\X=\proj{+}-\proj{-}$（验证：
+$\X\ket{\pm}=\pm\ket{\pm}$），所以测量 $\X$ 就是投影到基 $\{\ket{+},\ket{-}\}$。但实验室
+的测量装置通常只“认”计算基。解决办法是\textbf{先旋转状态、再按计算基测量}：因为
+$\Hh\ket{+}=\ket0$、$\Hh\ket{-}=\ket1$，测量 $\X$ 等价于先作用 $\Hh$ 再在计算基下测量，
+如 \cref{fig:ch3-basis-change} 所示。代数上 $\X=\Hh\Z\Hh$（习题 3.6），物理上 $\Hh$ 把
+$x$ 轴上的基旋转成 $z$ 轴上的基。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{$\ket{\psi}$} & \gate{\Hh} & \meter{} & \cw
+\end{quantikz}
+\qquad\qquad
+\begin{quantikz}
+\lstick{$\ket{\psi}$} & \meter{} & \cw
+\end{quantikz}
+\caption{左：测量 $\X$ 等价于“先过 $\Hh$ 门，再做计算基测量”；右：直接测量 $\Z$ 的电路。
+两者唯一差别是测量前是否旋转。}
+\label{fig:ch3-basis-change}
+\end{figure}
+
+\begin{qexample}{换基测量的概率}
+在态 $\ket\psi$ 上测量 $\X$，把结果换算成 $Z$ 测量概率的写法。
+\sikao{电路 $\Hh$ 后测量 $Z$，概率由 $\Hh\ket\psi$ 在计算基的投影给出；注意 $\Hh$ 是
+Hermitian 且自逆，可以把 $\Hh$ 从右矢挪到左矢上。}
+\jiexi
+按 \cref{fig:ch3-basis-change}，得到 $+1$（即结果 $0$）的概率为
+\[
+\Prb(+) = \abs{\braket{0}{\Hh\ket{\psi}}}^2
+= \abs{\braket{\Hh0}{\psi}}^2
+= \abs{\braket{+}{\psi}}^2,
+\]
+与直接在基 $\{\ket{+},\ket{-}\}$ 下用 Born 规则的结果一致。例如 $\ket{\psi}=\ket{+\im}$
+时 $\Prb(+)=\Prb(-)=\frac12$（例题 3.5 已算）。再如 $\ket\psi=\ket{+}$：
+$\Prb(+)=\abs{\braket{+}{+}}^2=1$——$X$ 测量给出\textbf{确定}结果 $+1$，虽然它的
+$Z$ 测量完全随机。
+\pingzhu{“换基测量 = 旋转 + 计算基测量”是全书最常用的技术动作：第 4 章贝尔测量（先
+CNOT 后 $\Hh$）、第 6 章 Deutsch--Jozsa 算法的末段测量、第 9 章 Grover 扩散算符，用的都
+是同一个套路。}
+\end{qexample}
+
+\subsection{不确定性关系}
+
+“$Z$ 测得越准，$X$ 就越不准”——这类互补性有一个精确的定量版本。设 $A,B$ 为两个
+Hermitian 算符，定义\textbf{对易子} $[A,B]=AB-BA$。若 $[A,B]\ne0$，称 $A,B$ 不可对易。
+
+\begin{theorem}[不确定性关系（一般形式）]\label{thm:ch3-uncertainty}
+设 $A,B$ 为 Hermitian 算符，则在任意态 $\ket\psi$ 上
+\begin{equation}
+\Delta A\,\Delta B\ \ge\ \frac12\Bigl|\avg{[A,B]}\Bigr| .
+\label{eq:ch3-uncertainty}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+思路是把两个“偏差”做成向量，用第 2 章 Cauchy--Schwarz 不等式（定理 \ref{thm:cs}）。
+令 $\ket f=(A-\avg{A}\Id)\ket\psi$、$\ket g=(B-\avg{B}\Id)\ket\psi$。由内积的定义，
+$\norm f^2=\avg{(A-\avg A)^2}=\avg{A^2}-\avg A^2=(\Delta A)^2$，同理
+$\norm g=\Delta B$。Cauchy--Schwarz 给出
+\[
+\Delta A\,\Delta B=\norm f\,\norm g\ \ge\ \abs{\braket fg}
+\ \ge\ \abs{\Im\bigl(\braket fg\bigr)} .
+\]
+计算虚部。展开
+\[
+\braket fg=\avg{AB}-\avg A\,\avg B,
+\]
+（四项展开：$(A-\avg A)(B-\avg B)=AB-\avg A\,B-\avg B\,A+\avg A\avg B$，取期望后交叉项
+恰好相消），交换 $A,B$ 得 $\braket gf=\avg{BA}-\avg A\avg B$。又
+$\braket gf=\conj{\braket fg}$，故
+\[
+\braket fg-\conj{\braket fg}=\avg{AB}-\avg{BA}=\avg{[A,B]}
+\]
+恰为纯虚数（左边 $z-\conj z=2\im\Im z$），于是
+$\abs{\Im\braket fg}=\frac12\abs{\avg{[A,B]}}$。代回即得
+\cref{eq:ch3-uncertainty}。
+\end{proof}
+
+对 Pauli 算符，$[\Z,\X]=2\im\Y$（直接按矩阵乘法验证：$\Z\X-\X\Z=2\im\Y$），于是
+\[
+\Delta Z\,\Delta X\ \ge\ \abs{\avg{\Y}} .
+\]
+用布洛赫几何读出它的含义：$\Delta Z=\abs{\sin\theta}$、$\Delta X=\sqrt{1-\sin^2\theta
+\cos^2\varphi}$、$\avg{\Y}=\sin\theta\sin\varphi$，不等式两边都是球上坐标的简单函数。
+取 $\ket\psi=\ket{+\im}$（$\theta=\varphi=\frac\pi2$）：$\Delta Z=1$、$\Delta X=1$、
+$\avg{\Y}=1$，\emph{等号恰好成立}——$\ket{+\im}$ 是使 $Z$ 与 $X$ 的偏差乘积达到下限的
+“最优不确定态”。反过来，$\ket0$ 上 $\Delta Z=0$（$Z$ 完全确定）而 $\Delta X=1$（$X$
+完全随机），一端的确定以另一端的混乱为代价。
+
+\begin{qnotice}{不确定性与“仪器不精密”无关}
+$\Delta Z\Delta X\ge\abs{\avg{\Y}}$ 是\textbf{数学定理}，不是工程精度问题。哪怕测量仪器
+理想完美，只要状态是 $\ket0$，$X$ 的结果就必然是五五开。海森堡 1927 年提出的位置--动量
+不确定性 $\Delta x\,\Delta p\ge\frac{\hbar}{2}$ 正是
+\cref{eq:ch3-uncertainty} 在无限维空间的特例（$[x,p]=\im\hbar$）。也正因为不确定性是
+数学定理，量子密码才能用它来保证窃听必然留下痕迹（第 13 章）。
+\end{qnotice}
+
+\section{态演化公设：薛定谔方程与酉演化}\label{sec:ch3-evolution}
+
+\subsection{薛定谔方程与虚数单位的角色}
+
+前四节讨论的都是“某一时刻”的状态与测量。状态如何随时间变化，由量子力学的演化公设
+规定：
+
+\begin{axiom}[态演化公设（封闭系统）]\label{axiom:ch3-evolution}
+一个不与外界发生相互作用的（封闭）量子系统，其状态随时间的变化由\textbf{薛定谔方程}
+描述：
+\begin{equation}
+\im\hbar\,\frac{\dd}{\dd t}\ket{\psi(t)}=H\ket{\psi(t)},
+\label{eq:ch3-schrodinger}
+\end{equation}
+其中 $H$ 是系统的能量算符（Hamiltonian，Hermitian 算符），$\hbar=h/2\pi\approx
+1.0546\times10^{-34}\ \mathrm{J\cdot s}$ 是约化普朗克常数。等价地，存在一族酉算符
+$U(t)$ 使
+\begin{equation}
+\ket{\psi(t)}=U(t)\ket{\psi(0)},\qquad \adj{U(t)}U(t)=\Id .
+\label{eq:ch3-unitary-evolution}
+\end{equation}
+\end{axiom}
+
+这个方程是 1926 年薛定谔写下的，$H$ 与 $\hbar$ 的具体数值属于物理学，本书关心的是它的
+\textbf{信息论结构}。第一个问题是：方程左边的 $\im$ 是干什么的？如果去掉 $\im$ 会怎样？
+答案藏在“归一化必须随时间保持”这条硬性要求里。
+
+\textbf{有 $\im$ 时（保长度）}：由 \cref{eq:ch3-schrodinger}，
+$\frac{\dd}{\dd t}\ket\psi=-\frac{\im}{\hbar}H\ket\psi$（因为
+$1/\im=-\im$）。于是
+\[
+\frac{\dd}{\dd t}\braket{\psi}{\psi}
+=\braket{\frac{\dd\psi}{\dd t}}{\psi}+\braket{\psi}{\frac{\dd\psi}{\dd t}}
+=\frac{\im}{\hbar}\braket{H\psi}{\psi}-\frac{\im}{\hbar}\braket{\psi}{H\psi}=0,
+\]
+倒数第二步用了“左矢是右矢的共轭转置”（$\bra{\frac{\dd\psi}{\dd t}}$ 是
+$\ket{\frac{\dd\psi}{\dd t}}=-\frac{\im}{\hbar}H\ket\psi$ 的共轭转置，即
+$\frac{\im}{\hbar}\bra\psi H$），最后一步用 $H$ 的 Hermitian 性。所以
+$\braket{\psi}{\psi}\equiv1$：\emph{概率总和恒等于 $1$}。
+
+\textbf{无 $\im$ 时（长度爆炸）}：假想方程为
+$\frac{\dd}{\dd t}\ket\psi=\frac{1}{\hbar}H\ket\psi$，同样的计算给出
+\[
+\frac{\dd}{\dd t}\braket{\psi}{\psi}=\frac{2}{\hbar}\braket{\psi}{H\ket{\psi}},
+\]
+一般不为零。取 $H=\Z$、$\ket{\psi(0)}=\ket0$：$\braket{\psi}{H\ket\psi}=1$，长度平方将
+以速度 $\frac{2}{\hbar}$ 增长，状态很快就不复归一——概率解释崩溃。若换成一阶常微分方程
+的标准解（分离变量），有 $\im$ 时解为振荡的 $\e^{\mp\im Et/\hbar}$，无 $\im$ 时解为
+指数增长/衰减的 $\e^{\pm Et/\hbar}$。所以：\emph{$\im$ 是让“概率守恒”与“方程是一阶的”
+两者兼容的关键}——一阶方程决定演化只依赖当前状态（因果性），$\im$ 保证演化永不偏离单位
+向量（概率守恒）。
+
+\subsection{酉演化与概率守恒}
+
+把 $\im$ 的角色推广成一句话：\emph{演化必须是酉的}。设 $U$ 为酉矩阵
+（$\adj UU=\Id$），第 2 章命题 \ref{prop:unitary} 已证酉矩阵保内积：
+$\braket{U\phi}{U\psi}=\braket{\phi}{\psi}$，取 $\phi=\psi$ 即
+$\norm{U\psi}=\norm\psi$。于是若 $\ket{\psi(t)}=U(t)\ket{\psi(0)}$ 且 $U(t)$ 酉，则任何
+时刻的态自动归一，任意测量结果的概率之和恒为 $1$。反过来，\emph{任何保持所有向量长度
+的线性变换都是酉的}——这是线性代数的事实（习题 3.8 的思路：对一切 $\ket v$ 有
+$\norm{Uv}=\norm v$，极化恒等式推出保内积，进而 $\adj UU=\Id$）。因此“概率守恒”与
+“演化酉”互为因果。
+
+薛定谔方程给出的 $U(t)$ 具体长什么样？设 $H=\sum_j E_j\proj{E_j}$ 为谱分解
+（$E_j$ 为能量本征值，$\ket{E_j}$ 为能量本征态）。若初态是某个能量本征态
+$\ket{\psi(0)}=\ket{E_j}$，则 $\ket{\psi(t)}=\e^{-\im E_jt/\hbar}\ket{E_j}$ 恰为方程的解
+（代入验证：左端 $\im\hbar\cdot(-\im E_j/\hbar)\e^{-\im E_jt/\hbar}\ket{E_j}
+=E_j\e^{-\im E_jt/\hbar}\ket{E_j}=H\ket{\psi(t)}$）。一般初态
+$\ket{\psi(0)}=\sum_j c_j\ket{E_j}$ 由线性叠加原理（方程是线性的！）得到
+\[
+\ket{\psi(t)}=\sum_j c_j\,\e^{-\im E_jt/\hbar}\ket{E_j},
+\]
+也就是说
+\[
+U(t)=\sum_j \e^{-\im E_jt/\hbar}\proj{E_j},
+\]
+其共轭转置为 $\adj{U(t)}=\sum_j\e^{+\im E_jt/\hbar}\proj{E_j}$，且
+$\adj{U(t)}U(t)=\sum_j\proj{E_j}=\Id$——$U(t)$ 确实是酉矩阵。注意每个分量只改变相位
+（$\abs{c_j\e^{-\im E_jt/\hbar}}=\abs{c_j}$）：\emph{测量能量本征基的概率分布永不改变}，
+改变的是各分量间的\textbf{相对相位}——正是这些相对相位的转动，造就了下一章到第 9 章所有
+量子门的“干涉”效果。
+
+\begin{qexample}{绕 $z$ 轴的匀速进动}
+设 $H=\hbar\omega\Z$（即 $\ket0$ 的能量为 $\hbar\omega$、$\ket1$ 的能量为 $-\hbar\omega$），
+初态 $\ket{\psi(0)}=\alpha\ket0+\beta\ket1$。(1) 求 $\ket{\psi(t)}$；(2) 验证归一化与
+测量概率不随时间变化；(3) 描述该态在布洛赫球上的运动。
+\sikao{直接用能量本征态展开解：$\ket0,\ket1$ 恰为 $\Z$ 的本征态，分别乘上相位因子
+$\e^{-\im\omega t}$ 与 $\e^{+\im\omega t}$；布洛赫运动看 $\theta,\varphi$ 怎么变。}
+\jiexi
+(1) $E_0=\hbar\omega$、$E_1=-\hbar\omega$，故
+\[
+\ket{\psi(t)}=\alpha\e^{-\im\omega t}\ket0+\beta\e^{+\im\omega t}\ket1 .
+\]
+(2) $\abs{\alpha\e^{-\im\omega t}}^2=\abs\alpha^2$、$\abs{\beta\e^{+\im\omega t}}^2
+=\abs\beta^2$，故 $\Prb(0),\Prb(1)$ 恒为 $\abs\alpha^2,\abs\beta^2$，总概率恒为 $1$。
+(3) 提取全局相位：
+\[
+\ket{\psi(t)}=\e^{-\im\omega t}\Bigl(\alpha\ket0+\beta\e^{2\im\omega t}\ket1\Bigr),
+\]
+与 \cref{eq:ch3-bloch-standard} 对照：$\theta$ 不变（$\alpha,\beta$ 的模长不动），而
+$\varphi(t)=\varphi(0)+2\omega t$。布洛赫向量绕 $z$ 轴以角速度 $2\omega$ 匀速旋转。
+特别地，$\ket{+}$ 依次经过
+\[
+\ket{+}\ \xrightarrow{t=\frac{\pi}{4\omega}}\ \ket{+\im}
+\ \xrightarrow{t=\frac{\pi}{2\omega}}\ \ket{-}
+\ \xrightarrow{t=\frac{3\pi}{4\omega}}\ \ket{-\im}
+\ \xrightarrow{t=\frac{\pi}{\omega}}\ \ket{+},
+\]
+如 \cref{fig:ch3-precession} 所示。
+\pingzhu{这就是第 5 章旋转门 $\Rz{\theta}$ 的物理原型：\emph{门就是一段受控的哈密顿量
+演化}。任何量子门本质上都是“打开某个 $H$ 一段时间 $t$”。}
+\end{qexample}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.3]
+  \draw[fill=qbg] (0,0) circle (1.2);
+  \begin{scope}[cm={0.866,-0.5,-0.5,-0.866,(0,0)}]
+    \draw[dashed,qgray] (0,0) ellipse (1.2 and 1.2);
+    \draw[-{Stealth},qorange,very thick] ({1.2*cos(35)},{1.2*sin(35)}) arc (35:75:1.2);
+  \end{scope}
+  \draw[-{Stealth},qblue,thick] (0,0) -- (0,1.3) node[above] {$z$};
+  \fill[qdeep] (1.04,-0.6) circle (1.1pt) node[right,font=\small] {$\ket{+}$};
+  \fill[qdeep] (-0.6,-1.04) circle (1.1pt) node[below left,font=\small] {$\ket{+\im}$};
+  \fill[qdeep] (-1.04,0.6) circle (1.1pt) node[left,font=\small] {$\ket{-}$};
+  \fill[qgray] (0.6,1.04) circle (1.1pt) node[above right,font=\small] {$\ket{-\im}$（背面）};
+  \node[qorange,font=\small] at (-0.75,-0.55) {$2\omega$};
+\end{tikzpicture}
+\caption{$H=\hbar\omega\Z$ 驱动的演化：布洛赫向量绕 $z$ 轴以角速度 $2\omega$ 旋转，
+$\ket{+}$ 依次扫过 $\ket{+\im},\ket{-},\ket{-\im}$ 后回到自身。相对相位的转动不改变任何
+$Z$ 测量概率，却在 $X$、$Y$ 基下产生可观测的周期性变化。}
+\label{fig:ch3-precession}
+\end{figure}
+
+\begin{qmethod}{新方程入场，先问“它守恒什么”}
+面对一个陌生的动力学方程，第一反应不应该是埋头求解，而是\textbf{找不变量}：把
+$\braket{\psi}{\psi}$ 对时间求导，看方程的结构是否保证它不变。这个“先查守恒律”的习惯
+在本章救出了虚数单位 $\im$ 的角色，在第 4 章将以“演化是等距”的形式再次出现，在
+第 9 章分析 Grover 迭代时还将帮我们一眼看出算法在哪个平面上旋转。
+\end{qmethod}
+
+\subsection{单比特门与布洛赫球上的旋转}
+
+电路模型（第 1 章）里“门”就是一段演化。由本节的公设与论证：
+
+\begin{theorem}[单比特门的矩阵刻画]\label{thm:ch3-unitary-gate}
+一个合法的单比特门由某个 $2\times2$ 酉矩阵 $U$ 给出：$\ket\psi\mapsto U\ket\psi$。
+反过来，任何 $2\times2$ 酉矩阵都可以实现为一个单比特门。
+\end{theorem}
+
+前半句是演化公设的直接翻译：门作用后概率仍归一，故 $U$ 必须保长度，从而酉。后半句
+（“任何酉矩阵都能造出来”）不那么显然，我们把它留给第 5 章——那里将证明每个 $2\times2$
+酉矩阵（至多差一个全局相位）都可以写成三个旋转的乘积 $U=\e^{\im\gamma}\Rz{\alpha}
+\Ry{\beta}\Rz{\gamma'}$（Euler 分解），而每个旋转门又有物理实现方案。几何上，定理
+\ref{thm:ch3-unitary-gate} 说的是：\emph{单比特门 = 布洛赫球面上的一次旋转（外加无关
+紧要的全局相位）}。例如 $\X$ 门把 $\ket0\leftrightarrow\ket1$，就是把球绕 $x$ 轴转
+$\pi$（北极与南极互换，$\ket{+\im}\leftrightarrow\ket{-\im}$）；$\Hh$ 门把
+$\ket0\to\ket{+}$、$\ket1\to\ket{-}$，就是把球绕“$x+z$ 方向的轴”转 $\pi$。用旋转的
+语言，第 5 章的一整章电路技术都变成了立体几何。
+
+\begin{remark}
+本节始终假设系统\textbf{封闭}。若系统与环境相互作用（测量就是最典型的一种），演化不再
+酉，需要第 10 章密度矩阵与“量子信道”的语言。这也解释了为什么量子计算机要精心隔离
+量子比特——任何意外的“测量”都是一次不可逆的破坏。
+\end{remark}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 量子比特是 $\CC^2$ 中的单位向量 $\ket\psi=\alpha\ket0+\beta\ket1$；归一化条件
+  $\abs\alpha^2+\abs\beta^2=1$ 来自“振幅模方即概率”与“概率总和为 $1$”。
+  \item 布洛赫球参数化：$\ket\psi=\e^{\im\gamma}\bigl(\cos\frac\theta2\ket0
+  +\e^{\im\varphi}\sin\frac\theta2\ket1\bigr)$；全局相位 $\e^{\im\gamma}$ 不可观测，
+  相对相位 $\varphi$ 可观测；正交态对应球上对径点。
+  \item 投影测量公设：概率 $\Prb(m)=\braket{\psi}{P_m\ket{\psi}}$；秩一时化为 Born 规则
+  $\Prb(m)=\abs{\braket{m}{\psi}}^2$；测量后坍缩 $\ket\psi\to P_m\ket\psi/\sqrt{\Prb(m)}$
+  ；重复测量结果不变。
+  \item 可观测量 = Hermitian 算符；谱分解把测量化为投影；期望值
+  $\avg{A}=\braket{\psi}{A\ket{\psi}}$；$\avg{\Z}=\cos\theta$、
+  $\avg{\X}=\sin\theta\cos\varphi$、$\avg{\Y}=\sin\theta\sin\varphi$，布洛赫向量即
+  期望值向量。
+  \item 不确定性关系 $\Delta A\,\Delta B\ge\frac12\abs{\avg{[A,B]}}$；
+  $\Delta Z\Delta X\ge\abs{\avg{\Y}}$ 是数学定理而非仪器缺陷。
+  \item 态演化公设：$\im\hbar\frac{\dd}{\dd t}\ket\psi=H\ket\psi$；虚数单位保证概率
+  守恒；演化等价于酉矩阵；单比特门即 $2\times2$ 酉矩阵，对应布洛赫球上的旋转。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+
+\paragraph*{基础题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 验证 $\ket\psi=\half\ket0-\frac{\sqrt3}{2}\ket1$ 是单位向量；写出在计算基下测量
+得到 $0$、$1$ 的概率并计算 $\avg{\Z}$。
+（答：$\frac14,\ \frac34$；$\avg{\Z}=-\frac12$。）
+\item 把 $\ket\psi=\frac{1}{\sqrt2}\ket0-\frac{\im}{\sqrt2}\ket1$ 写成标准布洛赫形式，
+给出 $(\theta,\varphi)$ 与球上位置。（答：$\theta=\frac\pi2,\ \varphi=\frac{3\pi}{2}$，
+$y$ 轴负向。）
+\item 计算 $\abs{\braket{+}{+\im}}^2$，并解释它的概率含义。（答：$\frac12$；即把
+$\ket{+\im}$ 在 $X$ 基下测量得到 $+$ 的概率。）
+\item 对 $\ket\psi=\frac35\ket0+\frac{4\im}{5}\ket1$：(1) 测量 $Z$ 得 $0$ 的概率；
+(2) 若测得 $0$，测量后的状态是什么？紧接着再测 $Z$ 得到什么？
+（答：$\frac{9}{25}$；$\ket0$；必得 $0$。）
+\item 求 $\ket{\psi}=\ket{+}$ 的 $\avg{\X}$ 与 $\Delta X$。
+（答：$1$；$0$，即 $X$ 测量结果完全确定。）
+\item 用矩阵乘法验证 $\Hh\Z\Hh=\X$（其中 $\Hh=\frac{1}{\sqrt2}\pmat{1&1\\1&-1}$），并由此
+说明“测量 $\X$ = 先 $\Hh$ 后测 $Z$”。（提示：先算 $\Z\Hh$ 再左乘 $\Hh$。）
+\end{enumerate}
+
+\paragraph*{进阶题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 设 $\ket\psi=\cos\frac\theta2\ket0+\e^{\im\varphi}\sin\frac\theta2\ket1$。证明在
+$X$ 基下测量得到 $+$ 的概率为 $\frac{1+\sin\theta\cos\varphi}{2}$。（提示：先由命题
+\ref{prop:ch3-pauli-exp} 得 $\avg{\X}=\sin\theta\cos\varphi$，再用
+$\avg{\X}=\Prb(+)-\Prb(-)$ 与 $\Prb(+)+\Prb(-)=1$ 联立。）
+\item 设 $U$ 是满足“对所有 $\ket v$ 都有 $\norm{Uv}=\norm{v}$”的 $2\times2$ 矩阵。利用
+$\braket{Uv}{Uv}=\braket{v}{v}$ 对 $\ket v=\ket a+\ket b$ 的展开证明 $U$ 保内积，从而
+$\adj UU=\Id$（即保长度必酉）。（提示：把 $\norm{U(a+b)}^2=\norm{a+b}^2$ 两边展开，
+比较交叉项。）
+\item 计算 $\ket\psi=\frac{1}{\sqrt2}\ket0+\frac{1+\im}{2}\ket1$ 的布洛赫向量；设
+$H=\hbar\omega\Z$，求 $t=\frac{\pi}{2\omega}$ 时该态演化到何处。
+（答：$\theta=\frac\pi2,\ \varphi=\frac\pi4$，故
+$\vec n=\bigl(\frac{1}{\sqrt2},\frac{1}{\sqrt2},0\bigr)$；演化使 $\varphi$ 增加
+$2\omega t=\pi$，$\vec n\to\bigl(-\frac{1}{\sqrt2},-\frac{1}{\sqrt2},0\bigr)$。）
+\end{enumerate}
+
+\paragraph*{挑战题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 证明布洛赫球上\textbf{对径点互为正交}的逆命题：若
+$\ket{\psi(\theta,\varphi)}$ 与 $\ket{\psi(\theta',\varphi')}$ 正交，则
+$\theta'=\pi-\theta$ 且 $\varphi'=\varphi+\pi\ (\mathrm{mod}\ 2\pi)$。（提示：写出内积
+的实部与虚部两个方程，注意 $\sin\frac\theta2\sin\frac{\theta'}{2}>0$ 的情形。）
+\item （研究性）在双缝实验的每条缝后各放一个探测器来记录“电子通过了哪条缝”，干涉条纹
+必然消失。试用测量公设解释：探测器把“通过左缝”与“通过右缝”两个状态变成\textbf{正交}
+（信息进入探测器），此后到达屏幕的概率是两条路径概率的\textbf{直接相加}，干涉项消失。
+比较第 1 章的公式 $P_{\text{经典}}=\abs{A_1}^2+\abs{A_2}^2$ 与
+$P=\abs{A_1+A_2}^2$。
+\end{enumerate}

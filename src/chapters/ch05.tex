@@ -1,0 +1,1058 @@
+% ======================================================================
+% 第 5 章 量子门与量子电路
+% ======================================================================
+\chapter{量子门与量子电路}
+
+% ---- 本章自行定义的宏（preamble 未提供；用 \q 前缀避免与全书宏冲突）----
+\newcommand{\qSWAP}{\mathsf{SWAP}}
+\newcommand{\qToff}{\mathsf{Toffoli}}
+\newcommand{\qCU}{\mathsf{C}U}
+\newcommand{\qCZ}{\mathsf{CZ}}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 把任意一个量子门写成一个酉矩阵，并解释“酉 = 保概率”的物理含义；
+  \item 熟练使用 Pauli 门、Hadamard 门、相位门与旋转门，并说出它们在布洛赫球上的几何意义；
+  \item 掌握 $e^{i\theta A}$ 型指数的推导技巧，叙述并验证任意单比特门的 Z--Y 分解；
+  \item 写出 CNOT、CZ、SWAP、Toffoli 与一般受控 $U$ 门的矩阵与作用，理解相位反冲；
+  \item 说明 $\{\Hh,S,T,\CNOT\}$ 为何构成通用门集，以及经典电路如何嵌入量子电路；
+  \item 会用“逐列演算”法读量子电路，并亲手证明 $HXH=Z$ 等基本恒等式。
+\end{itemize}
+\end{goals}
+
+第 1 章告诉我们：经典计算 = 比特 + 逻辑门 + 电路。把“比特”换成“量子比特”，把“逻辑门”
+换成“酉矩阵”，把“电路”换成“酉矩阵的乘积”，就得到了量子计算的电路模型。本章的任务是
+把这套语言完整地建立起来：先逐个认识构成量子电路的“零件”（单比特门与多比特门），再
+掌握“接线”的规则（作用顺序、电路图语法），最后讨论一个关键问题——\emph{哪些零件凑在
+一起，足以拼出任何量子电路}（通用门集）。有了第 3、4 章的量子态、布洛赫球、张量积与
+贝尔态作基础，本章的每一块积木都可以在布洛赫球上“看见”。
+
+\section{量子门：酉矩阵与电路模型}
+
+\subsection{量子门就是酉矩阵}
+
+回忆经典情形：一个逻辑门是一张真值表，把输入比特的取值映射成输出比特的取值，例如
+$\mathsf{NOT}$ 门把 $0\mapsto1$、$1\mapsto0$。经典门可以“多对一”（如 $\mathsf{AND}$
+把 $01$、$10$、$11$ 三种输入都映成 $0$），因此可以不可逆。量子情形则不同：门作用的对象
+不再是取值，而是\textbf{态向量}，因此门必须是矩阵；而总概率必须保持为 $1$，这把矩阵
+限制成了酉矩阵。
+
+\begin{definition}[量子门]
+作用于 $n$ 个量子比特的\textbf{量子门}是一个 $2^n\times2^n$ 的\textbf{酉矩阵} $U$，即满足
+\[
+\adj U\, U=U\adj U=\Id .
+\]
+门作用于量子态 $\ket{\psi}$ 的结果是 $U\ket{\psi}$。
+\end{definition}
+
+为什么必须是酉矩阵？三个理由层层递进：
+
+\begin{itemize}
+  \item \textbf{保概率}。第 2 章的 \cref{prop:unitary} 告诉我们：酉矩阵保内积、保范数，
+  即 $\norm{U\ket{\psi}}=\norm{\ket{\psi}}$。若门的输入是归一化状态（总概率为 $1$），
+  输出也自动归一化。任何非酉变换都会使总概率不等于 $1$，物理上不可接受。
+  \item \textbf{可逆}。酉矩阵必有逆，且逆就是它的共轭转置：$U^{-1}=\adj U$，而 $\adj U$
+  仍是酉矩阵。于是每个量子门都有“撤销键”——信息在门的内部不丢失。这正是第 1 章 Bennett
+  可逆计算思想在量子世界的自然延续：\emph{量子电路天生是可逆计算}。
+  \item \textbf{物理来源}。量子力学中，封闭系统的演化由薛定谔方程支配，
+  \[
+  \im\hbar\frac{\dd}{\dd t}\ket{\psi}=A\ket{\psi},
+  \]
+  其解 $\ket{\psi(t)}=\e^{-\im At/\hbar}\ket{\psi(0)}$ 中的 $\e^{-\im At/\hbar}$ 恰是一
+  个酉矩阵。门不过是在特定时间段内“打开”某段演化并理想化后的结果。
+\end{itemize}
+
+门的基本运算仍然封闭，这是“电路”概念得以成立的前提。
+
+\begin{proposition}[量子门的运算封闭性]\label{prop:ch5-closure}
+(1) 两个量子门的乘积仍是量子门；(2) 两个量子门的张量积仍是量子门；
+(3) 量子门的逆仍是量子门。
+\end{proposition}
+
+\begin{proof}
+(1) 设 $U_1,U_2$ 酉，则
+$\adj{(U_2U_1)}(U_2U_1)=\adj{U_1}\adj{U_2}U_2U_1=\adj{U_1}U_1=\Id$。
+(2) 由第 2 章张量积的性质 $\adj{(A\ot B)}=\adj A\ot\adj B$ 与 $(A\ot B)(C\ot D)=AC\ot BD$，
+有 $\adj{(U_1\ot U_2)}(U_1\ot U_2)=\adj{U_1}U_1\ot\adj{U_2}U_2=\Id\ot\Id=\Id$。
+(3) $(\adj U)\adj{(\adj U)}=\adj U\,U=\Id$。
+\end{proof}
+
+\subsection{作用顺序约定：电路从左到右，矩阵从右到左}
+
+量子电路画成若干条水平的“量子线”，每条线代表一个量子比特；时间沿纸面\textbf{从左向右}
+流动，门按作用先后从左到右排布。这与矩阵表示有一个容易出错但必须记牢的对应关系：
+
+\begin{qnotice}{矩阵左乘 = 电路从右往左读}
+若电路中先作用 $U_1$、再作用 $U_2$，则整体变换是\textbf{先作用的写在右边}：
+\begin{equation}
+\ket{\psi}\ \xrightarrow{\ U_1\ }\ U_1\ket{\psi}
+\ \xrightarrow{\ U_2\ }\ U_2\bigl(U_1\ket{\psi}\bigr)=(U_2U_1)\ket{\psi}.
+\label{eq:ch5-order}
+\end{equation}
+也就是说：电路从左到右依次是 $U_1,U_2,\dots,U_m$，对应的矩阵乘积是
+$U_m\cdots U_2U_1$——顺序恰好反过来。
+\end{qnotice}
+
+顺序之所以不能随意颠倒，是因为矩阵乘法一般不可交换。用一个最小例子体会：
+
+\[
+\Z\X\ket{+}=\Z\ket{+}=\ket{-},
+\qquad\text{而}\qquad
+\X\Z\ket{+}=\X\ket{-}=-\ket{-}.
+\]
+
+先作用 $\X$ 再作用 $\Z$ 得到 $\ket{-}$，颠倒顺序后虽然仍是 $\ket{-}$ 的倍数，但多出一个
+全局相位 $-1$——两个门“不交换”。这也给出一个教训：\emph{写门的作用时永远按时间顺序
+从态向量左侧逐个左乘，遇到矩阵乘积时把最右端的矩阵理解为最先作用的门}。
+
+\subsection{布洛赫球视角：单比特门 = 旋转}
+
+第 3 章把任意单比特态写成了布洛赫球面上的一个点
+$\ket{\psi}=\cos\frac\theta2\ket0+\e^{\im\varphi}\sin\frac\theta2\ket1$。既然门保范数，
+它把球面映到球面；进一步可以证明（本章 \cref{thm:ch5-zy} 的 Z--Y 分解）它把\textbf{整个
+球面刚性地旋转}，即
+
+\[
+\text{任意单比特门} = \text{全局相位}\,\times\, \text{布洛赫球的一个旋转} .
+\]
+
+例如：$\Z$ 门把 $\ket0$（北极）送到 $\ket0$、把 $\ket+$（$+x$ 方向）送到 $\ket-$（$-x$
+方向），是绕 $z$ 轴转 $\pi$；$\Hh$ 门把 $\ket0$ 送到 $\ket+$，是绕“$x$ 轴与 $z$ 轴的角
+平分线”方向转 $\pi$，如 \cref{fig:ch5-bloch} 所示。有了这个几何图像，所有单比特门都
+变得“看得见摸得着”。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.12]
+  % 球面与赤道
+  \shade[ball color=qblue!10] (0,0) circle (2);
+  \draw[very thin,qgray!70] (0,0) circle (2);
+  \draw[dashed,qgray!70] (0,0) ellipse (2 and 0.62);
+  % 坐标轴（y 轴指向读者，故斜向画出）
+  \draw[-{Stealth[length=2.2mm]},thick,qdeep] (-2.55,0) -- (2.55,0) node[right,font=\small] {$x$};
+  \draw[-{Stealth[length=2.2mm]},thick,qdeep] (0,-2.55) -- (0,2.55) node[above,font=\small] {$z$};
+  \draw[-{Stealth[length=2.2mm]},thick,qdeep,dashed] (0,0) -- (1.15,-1.7) node[below right,font=\small] {$y$};
+  % 绕 z 轴旋转（纬度圆）
+  \draw[thick,qgreen,-{Stealth[length=2.2mm]}] (2,0) arc (0:-125:2 and 0.62);
+  \node[qgreen,font=\small] at (-0.7,-1.05) {$\Rz{\theta}$};
+  % 绕 x 轴旋转（经线圆）
+  \draw[dashed,qgray!70] (0,0) ellipse (0.62 and 2);
+  \draw[thick,qorange,-{Stealth[length=2.2mm]}] (0,2) arc (90:210:0.62 and 2);
+  \node[qorange,font=\small] at (0.9,1.75) {$\Rx{\theta}$};
+  % 绕 y 轴旋转（xz 大圆）
+  \draw[thick,qblue,-{Stealth[length=2.2mm]}] (1.6,1.2) arc (36.9:-33.1:2);
+  \node[qblue,font=\small] at (2.35,-0.2) {$\Ry{\theta}$};
+  % 状态矢量与极角
+  \draw[-{Stealth[length=2.2mm]},very thick,qdeep] (0,0) -- (1.41,1.41);
+  \node[qdeep,font=\small] at (1.75,1.55) {$\ket{\psi}$};
+  \draw[thick,qgray] (0.65,0) arc (0:45:0.65);
+  \node[qgray,font=\small] at (1.0,0.3) {$\theta$};
+  \fill[qdeep] (0,2) circle (1.4pt) node[left,font=\small] {$\ket{0}$};
+  \fill[qdeep] (0,-2) circle (1.4pt) node[left,font=\small] {$\ket{1}$};
+\end{tikzpicture}
+\caption{布洛赫球：单比特门 = 球面的刚性旋转。$\Rx{\theta}$、$\Ry{\theta}$、$\Rz{\theta}$
+分别绕 $x$、$y$、$z$ 轴把整个球面转过角度 $\theta$（图中弧线为示意轨迹）；$\Z$ 门就是
+绕 $z$ 轴转 $\pi$，$\Hh$ 门是绕 $x,z$ 的角平分线轴转 $\pi$。状态矢量 $\ket{\psi}$ 与
+$z$ 轴的夹角为 $\theta$。}
+\label{fig:ch5-bloch}
+\end{figure}
+
+\section{单比特门大全}
+
+本节逐个认识量子计算的“基本零件”。所有单比特门都是 $2\times2$ 酉矩阵，我们把它们分为
+四族：Pauli 门、Hadamard 门、相位门、旋转门——最后用旋转门统一全部单比特门。
+
+\subsection{Pauli 门：三种“翻转”}
+
+\begin{definition}[Pauli 门]
+三个 Pauli 门定义为
+\begin{equation}
+\X=\pmat{0&1\\1&0},\qquad
+\Y=\pmat{0&-\im\\ \im&0},\qquad
+\Z=\pmat{1&0\\0&-1}.
+\label{eq:ch5-pauli}
+\end{equation}
+\end{definition}
+
+它们的作用与几何意义：
+
+\begin{itemize}
+  \item \textbf{$\X$ 门（比特翻转）}：$\X\ket0=\ket1$、$\X\ket1=\ket0$，把计算基的两个
+  状态互换——它是经典 $\mathsf{NOT}$ 门的量子版。几何上，$\X$ 是绕布洛赫球 $x$ 轴转
+  $\pi$：北极 $\ket0$ 经 $+x$ 方向翻到南极 $\ket1$。它的特征态是 $\ket{\pm}$：
+  $\X\ket{+}=\ket{+}$、$\X\ket{-}=-\ket{-}$。
+  \item \textbf{$\Y$ 门（比特翻转 + 相位）}：$\Y\ket0=\im\ket1$、$\Y\ket1=-\im\ket0$。
+  先做比特翻转，再额外乘上 $\pm\im$ 的相位。几何上，$\Y$ 是绕 $y$ 轴转 $\pi$。
+  \item \textbf{$\Z$ 门（相位翻转）}：$\Z\ket0=\ket0$、$\Z\ket1=-\ket1$，可统一写成
+  \begin{equation}
+  \Z\ket{x}=(-1)^{x}\ket{x},\qquad x\in\{0,1\}.
+  \label{eq:ch5-zaction}
+  \end{equation}
+  它不改变计算基状态本身，只给 $\ket1$ 加一个负号。几何上，$\Z$ 是绕 $z$ 轴转 $\pi$。
+\end{itemize}
+
+\begin{remark}
+三个 Pauli 矩阵都是 Hermitian 的（$\adj{\X}=\X$ 等），又都是酉的，因此同时满足
+$\X^2=\Y^2=\Z^2=\Id$；此外它们两两反对易，并满足循环关系
+$\X\Y=\im\Z$、$\Y\Z=\im\X$、$\Z\X=\im\Y$。这些关系在后面推导指数形式时会反复用到。
+\end{remark}
+
+\subsection{Hadamard 门：造出叠加态}
+
+\begin{definition}[Hadamard 门]
+\begin{equation}
+\Hh=\frac{1}{\sqrt2}\pmat{1&1\\1&-1}.
+\label{eq:ch5-hadamard}
+\end{equation}
+\end{definition}
+
+$\Hh$ 的作用是把计算基与 Hadamard 基互换：
+
+\[
+\Hh\ket0=\ket+=\frac{\ket0+\ket1}{\sqrt2},\qquad
+\Hh\ket1=\ket-=\frac{\ket0-\ket1}{\sqrt2},
+\]
+\[
+\Hh\ket+=\ket0,\qquad \Hh\ket-= \ket1 .
+\]
+
+要点：\emph{$\Hh$ 把确定的状态 $\ket0$ 变成等权叠加 $\ket+$}——这是几乎所有量子算法制造
+叠加的“起手式”。因为 $\Hh^2=\Id$，作用两次就回到原状态，$\Hh$ 以自身为逆。几何上，
+$\Hh$ 是绕 $x,z$ 角平分线轴（方向 $\frac{\hat x+\hat z}{\sqrt2}$）转 $\pi$：它把北极
+$\ket0$ 转到 $+x$ 方向的 $\ket+$。也常把 $\Hh$ 看作“$x$ 基与 $z$ 基的转换器”，
+\cref{eq:ch5-hzh} 将给出它的代数表达。
+
+\subsection{相位门 \texorpdfstring{$S,T$}{S,T} 与一般相位门 \texorpdfstring{$P(\varphi)$}{P(φ)}}
+
+\begin{definition}[相位门]
+一般相位门与两个特殊相位门为
+\begin{equation}
+P(\varphi)=\pmat{1&0\\0&\e^{\im\varphi}},\qquad
+S=P\Bigl(\frac{\pi}{2}\Bigr)=\pmat{1&0\\0&\im},\qquad
+T=P\Bigl(\frac{\pi}{4}\Bigr)=\pmat{1&0\\0&\e^{\im\pi/4}}.
+\label{eq:ch5-phase}
+\end{equation}
+\end{definition}
+
+$P(\varphi)$ 让 $\ket0$ 原地不动、给 $\ket1$ 乘上相位 $\e^{\im\varphi}$；$\varphi$ 的
+两个特殊值给出 $S$ 门（常称“相位门”，转 $\pi/2$）与 $T$ 门（因 $\e^{\im\pi/4}$ 与
+$\pi/8$ 的密切关系而俗称“$\pi/8$ 门”）。它们满足
+
+\[
+S^2=\Z,\qquad T^2=S,\qquad T^4=\Z,\qquad
+P(\varphi_1)P(\varphi_2)=P(\varphi_1+\varphi_2).
+\]
+
+几何上，$P(\varphi)$ 就是绕 $z$ 轴转 $\varphi$（与 $\Rz{\varphi}$ 只差一个全局相位，见
+\cref{eq:ch5-rotz} 后的讨论）。例如 $S\ket+=\frac{\ket0+\im\ket1}{\sqrt2}$，正是把
+$\ket+$ 沿赤道转过 $90^\circ$ 得到的“$\ket{\im}$ 态”。
+
+\subsection{旋转门：指数形式与推导技巧}
+
+现在引入最灵活的一族门。先把“矩阵的指数”这个新运算说清楚：对矩阵 $A$，定义
+
+\[
+\e^{A}=\Id+A+\frac{A^2}{2!}+\frac{A^3}{3!}+\cdots
+=\sum_{k=0}^{\infty}\frac{A^k}{k!},
+\]
+
+与第 2 章欧拉公式 $\e^{\im\theta}=\cos\theta+\im\sin\theta$ 的级数推导完全平行——把
+$\im\theta$ 换成矩阵 $\im\theta A$ 即可。
+
+\begin{definition}[旋转门]
+\begin{equation}
+\Rx{\theta}=\e^{-\im\theta\X/2},\qquad
+\Ry{\theta}=\e^{-\im\theta\Y/2},\qquad
+\Rz{\theta}=\e^{-\im\theta\Z/2}.
+\label{eq:ch5-rotdef}
+\end{equation}
+\end{definition}
+
+为什么 $\Rx{\theta}$ 叫“绕 $x$ 轴转 $\theta$”？先把指数算出来。关键观察是
+Pauli 矩阵满足 $A^2=\Id$，这使无穷级数可以“折”成两项。
+
+\begin{lemma}[$A^2=\Id$ 时的指数公式]\label{lem:ch5-exp}
+若矩阵 $A$ 满足 $A^2=\Id$，则对任意实数 $\theta$：
+\begin{equation}
+\e^{\im\theta A}=\cos\theta\,\Id+\im\sin\theta\,A .
+\label{eq:ch5-exp-lemma}
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+把级数按 $k$ 的奇偶拆开，并利用 $A^{2j}=(A^2)^j=\Id$、$A^{2j+1}=A$：
+\[
+\e^{\im\theta A}
+=\sum_{k=0}^{\infty}\frac{(\im\theta)^k}{k!}A^k
+=\underbrace{\sum_{j=0}^{\infty}\frac{(\im\theta)^{2j}}{(2j)!}A^{2j}}_{\text{偶次项}}
++\underbrace{\sum_{j=0}^{\infty}\frac{(\im\theta)^{2j+1}}{(2j+1)!}A^{2j+1}}_{\text{奇次项}} .
+\]
+偶次项中 $(\im\theta)^{2j}=(\im^2)^{j}\theta^{2j}=(-1)^{j}\theta^{2j}$，恰为余弦级数
+$\cos\theta=\sum_{j}(-1)^{j}\theta^{2j}/(2j)!$ 乘以 $\Id$；奇次项中
+$(\im\theta)^{2j+1}=\im\,(-1)^{j}\theta^{2j+1}$，恰为 $\im$ 乘以正弦级数
+$\sin\theta=\sum_{j}(-1)^{j}\theta^{2j+1}/(2j+1)!$ 再乘 $A$。两项合起来即得结论。
+\end{proof}
+
+代入 $A=\X$、$\theta\mapsto-\theta/2$，得
+
+\begin{equation}
+\Rx{\theta}=\e^{-\im\theta\X/2}
+=\cos\frac{\theta}{2}\,\Id-\im\sin\frac{\theta}{2}\,\X
+=\pmat{\cos\frac{\theta}{2}&-\im\sin\frac{\theta}{2}\\[2pt]
+-\im\sin\frac{\theta}{2}&\cos\frac{\theta}{2}}.
+\label{eq:ch5-rotx}
+\end{equation}
+
+同理：
+
+\begin{equation}
+\Ry{\theta}=\cos\frac{\theta}{2}\,\Id-\im\sin\frac{\theta}{2}\,\Y
+=\pmat{\cos\frac{\theta}{2}&-\sin\frac{\theta}{2}\\[2pt]
+\sin\frac{\theta}{2}&\cos\frac{\theta}{2}},
+\label{eq:ch5-roty}
+\end{equation}
+
+\begin{equation}
+\Rz{\theta}=\cos\frac{\theta}{2}\,\Id-\im\sin\frac{\theta}{2}\,\Z
+=\pmat{\e^{-\im\theta/2}&0\\0&\e^{\im\theta/2}}.
+\label{eq:ch5-rotz}
+\end{equation}
+
+\begin{qnotice}{矩阵里的“半角”与布洛赫球上的“全角”}
+注意 \cref{eq:ch5-rotx} 中出现的是 $\theta/2$ 的三角函数，而 $\Rx{\theta}$ 在布洛赫球上
+把状态转过\textbf{整角} $\theta$。例如 $\Rx{\pi}\ket0=-\im\ket1$，$\ket0$ 确实从北极
+转到了南极。这个“半角”源自旋量结构（球面转角与 $2\times2$ 矩阵相位之间的双值对应），
+本书不展开，只需记住：\emph{矩阵里写 $\theta/2$，球面上转 $\theta$}。
+\end{qnotice}
+
+旋转门与前面几族门的关系：
+
+\begin{equation}
+\X=\im\,\Rx{\pi},\qquad \Y=\im\,\Ry{\pi},\qquad \Z=\im\,\Rz{\pi},
+\label{eq:ch5-globphase}
+\end{equation}
+\begin{equation}
+\Rz{\theta}=\e^{-\im\theta/2}P(\theta),\qquad
+S=\e^{\im\pi/4}\Rz{\frac{\pi}{2}},\qquad
+T=\e^{\im\pi/8}\Rz{\frac{\pi}{4}}.
+\label{eq:ch5-p-rotz}
+\end{equation}
+
+（验证第一式：由 \cref{eq:ch5-rotx}，$\Rx{\pi}=-\im\X$，故 $\im\Rx{\pi}=\X$，其余同理。
+验证 $S$：$\e^{\im\pi/4}\Rz{\pi/2}=\e^{\im\pi/4}\diag(\e^{-\im\pi/4},\e^{\im\pi/4})
+=\diag(1,\im)=S$。）\cref{eq:ch5-globphase} 说明：全局相位不影响任何可观测量，所以
+“Pauli 门”与“绕坐标轴转 $\pi$”在物理上等同；而相位门 $P(\varphi)$ 与 $\Rz{\varphi}$
+也只差一个全局相位。
+
+\begin{qexample}{旋转门的矩阵运算与布洛赫球对照}
+计算 $\Ry{\pi/2}\ket0$、$\Rx{\pi/2}\ket0$ 与 $\Rz{\pi/4}\ket1$，并在布洛赫球上解释结果。
+\sikao{把 \cref{eq:ch5-roty}、\cref{eq:ch5-rotx}、\cref{eq:ch5-rotz} 的矩阵直接乘到
+计算基向量上；布洛赫球上则按“绕哪根轴转多少度”想象。}
+\jiexi 由 \cref{eq:ch5-roty}，
+\[
+\Ry{\frac{\pi}{2}}\ket0
+=\pmat{\cos\frac{\pi}{4}&-\sin\frac{\pi}{4}\\[2pt]\sin\frac{\pi}{4}&\cos\frac{\pi}{4}}
+\pmat{1\\0}
+=\frac{1}{\sqrt2}\pmat{1\\1}=\ket+ .
+\]
+北极 $\ket0$ 绕 $y$ 轴转 $90^\circ$ 落在 $+x$ 方向的 $\ket+$ 上，与几何图像一致。由
+\cref{eq:ch5-rotx}，
+\[
+\Rx{\frac{\pi}{2}}\ket0
+=\pmat{\cos\frac{\pi}{4}&-\im\sin\frac{\pi}{4}\\[2pt]-\im\sin\frac{\pi}{4}&\cos\frac{\pi}{4}}
+\pmat{1\\0}
+=\frac{1}{\sqrt2}\pmat{1\\-\im}=\frac{\ket0-\im\ket1}{\sqrt2},
+\]
+北极绕 $x$ 轴转 $90^\circ$，落在 $-y$ 方向。由 \cref{eq:ch5-rotz}，
+\[
+\Rz{\frac{\pi}{4}}\ket1=\pmat{\e^{-\im\pi/8}&0\\0&\e^{\im\pi/8}}\pmat{0\\1}
+=\e^{\im\pi/8}\ket1,
+\]
+$\ket1$ 是 $z$ 轴上的点，绕 $z$ 轴旋转时位置不动，只积累一个相位。
+\pingzhu{从本例可见“矩阵运算”与“布洛赫球旋转”两种语言的对应关系：对轴上的状态，绕该轴
+旋转只产生相对相位；对不在轴上的状态，旋转改变方向。}
+\end{qexample}
+
+\subsection{任意单比特门：Z--Y 分解定理}
+
+单比特门共有多少？一个 $2\times2$ 酉矩阵有 $8$ 个实参数，减去酉条件 $U^\dagger U=\Id$
+的 $4$ 个独立实约束，还剩 $4$ 个实自由度。下面的定理把这 $4$ 个自由度“点名”成
+$1$ 个全局相位加 $3$ 个旋转角——与布洛赫球旋转的 $3$ 个参数（旋转轴方向 $2$ 个 + 转角
+$1$ 个）完全吻合。
+
+\begin{theorem}[单比特门的 Z--Y 分解]\label{thm:ch5-zy}
+任意 $2\times2$ 酉矩阵 $U$ 都可以写成
+\begin{equation}
+U=\e^{\im\alpha}\Rz{\beta}\Ry{\gamma}\Rz{\delta},
+\label{eq:ch5-zydecomp}
+\end{equation}
+其中 $\alpha,\beta,\gamma,\delta$ 为实数。等价地说：忽略全局相位后，任何单比特门都是
+布洛赫球上的一个旋转。
+\end{theorem}
+
+\begin{proof}[可行性论证]
+分三步验证“确实总能找到这样的四个角”。
+
+\textbf{第一步：把问题归约为行列式为 $1$ 的情形。}设 $U$ 为任意酉矩阵，行列式
+$\det U=\e^{\im\varphi}$（酉矩阵特征值模为 $1$，故行列式模为 $1$）。取
+$V=\e^{-\im\varphi/2}U$，则 $\det V=1$ 且 $V$ 仍为酉矩阵（称为 $\mathrm{SU}(2)$ 矩阵），
+而 $U=\e^{\im\varphi/2}V$。可见只需处理 $\det V=1$ 的情形，全局相位 $\e^{\im\alpha}$
+正是从这里产生的。
+
+\textbf{第二步：$\det V=1$ 的酉矩阵长什么样？}记
+$V=\pmat{a&c\\b&d}$。列向量正交且模长为 $1$ 给出
+$\abs{a}^2+\abs{b}^2=1$、$\conj a\,c+\conj b\,d=0$；$\det V=ad-bc=1$ 进一步定出
+$c=-\conj b$、$d=\conj a$（请读者由 $c=-(\conj b/\conj a)\,d$ 与行列式条件验证）。于是
+\begin{equation}
+V=\pmat{a&-\conj b\\ b&\conj a},\qquad \abs{a}^2+\abs{b}^2=1 .
+\label{eq:ch5-su2}
+\end{equation}
+
+\textbf{第三步：把 \cref{eq:ch5-su2} 与旋转门乘积比对。}直接做矩阵乘法：由
+\cref{eq:ch5-rotz}、\cref{eq:ch5-roty}，
+\[
+\Rz{\beta}\Ry{\gamma}
+=\pmat{\e^{-\im\beta/2}&0\\0&\e^{\im\beta/2}}
+\pmat{\cos\frac{\gamma}{2}&-\sin\frac{\gamma}{2}\\[2pt]\sin\frac{\gamma}{2}&\cos\frac{\gamma}{2}},
+\]
+再右乘 $\Rz{\delta}$，整理得
+\begin{equation}
+\Rz{\beta}\Ry{\gamma}\Rz{\delta}
+=\pmat{\e^{-\im(\beta+\delta)/2}\cos\frac{\gamma}{2}
+& -\e^{\im(\delta-\beta)/2}\sin\frac{\gamma}{2}\\[4pt]
+\e^{\im(\beta-\delta)/2}\sin\frac{\gamma}{2}
+& \e^{\im(\beta+\delta)/2}\cos\frac{\gamma}{2}}.
+\label{eq:ch5-zyprod}
+\end{equation}
+与 \cref{eq:ch5-su2} 逐项比对：取 $\gamma\in[0,\pi]$ 使
+$\cos\frac\gamma2=\abs a$、$\sin\frac\gamma2=\abs b$（由 $\abs a^2+\abs b^2=1$ 总可做到），
+再取实数 $\beta,\delta$ 满足
+\[
+\beta+\delta=-2\arg a,\qquad \beta-\delta=2\arg b,
+\]
+即 $\beta=\arg b-\arg a$、$\delta=-\arg a-\arg b$（$a$ 或 $b$ 为零时由连续性取极限，
+不影响结论）。此时 \cref{eq:ch5-zyprod} 恰好等于 \cref{eq:ch5-su2} 的 $V$。
+故 $V=\Rz{\beta}\Ry{\gamma}\Rz{\delta}$，代回 $U=\e^{\im\varphi/2}V$ 即得
+\cref{eq:ch5-zydecomp}，取 $\alpha=\varphi/2$。
+\end{proof}
+
+三个旋转角的几何意义：$\Rz{\delta}$ 先调整经度、$\Ry{\gamma}$ 改变纬度（决定转轴与
+$z$ 轴的夹角）、$\Rz{\beta}$ 再调整经度——这正是飞机姿态描述中的“欧拉角”。于是：
+
+\begin{corollary}
+任意单比特门 $U$ 都可以写成“绕某个方向 $\hat n$ 转某个角 $\theta$，再乘一个全局相位”：
+$U=\e^{\im\alpha}R_{\hat n}(\theta)$，其中
+$R_{\hat n}(\theta)=\e^{-\im\theta\,\hat n\cdot\vec\sigma/2}$，
+$\vec\sigma=(\X,\Y,\Z)$。
+\end{corollary}
+
+最后回答一个很实际的问题：\emph{连续无穷多的单比特门，用有限几种门造得出来吗？}
+答案是肯定的：\textbf{Solovay--Kitaev 定理}保证任何单比特门都能被 $\Hh,S,T$ 组成的电路
+以任意精度近似，且所需门数只随精度 $\varepsilon$ 的对数多项式增长（约
+$\bigO{\log^{3.97}(1/\varepsilon)}$）——这正是在有限门集中实现“任意门”的理论基石。
+
+\section{多比特门}
+
+单比特门只能“各自为政”，真正的量子计算需要让量子比特之间相互作用。本节介绍两比特与
+三比特门，并提前埋下第 6 章最重要的一个技巧——相位反冲。
+
+\subsection{受控非门 CNOT}
+
+\begin{definition}[受控非门]
+两比特门 $\CNOT$（受控非门）的作用是
+\begin{equation}
+\CNOT\ket{x}\ket{y}=\ket{x}\ket{x\oplus y},
+\qquad x,y\in\{0,1\},
+\label{eq:ch5-cnot}
+\end{equation}
+在基 $\{\ket{00},\ket{01},\ket{10},\ket{11}\}$ 下的矩阵为
+\[
+\CNOT=\pmat{1&0&0&0\\0&1&0&0\\0&0&0&1\\0&0&1&0}.
+\]
+\end{definition}
+
+第一个量子比特叫\textbf{控制比特}，第二个叫\textbf{目标比特}：控制为 $\ket0$ 时目标
+不动；控制为 $\ket1$ 时目标被 $\X$ 翻转。电路符号如 \cref{fig:ch5-bell} 中所示：实心
+圆点（本书正文中以 $\qC$ 记）是受控点，$\oplus$（正文中以 $\qT$ 记）是目标点，两者用
+竖线相连。
+
+两个直接的性质：(1) $\CNOT^2=\Id\ot\Id$，因为
+$x\oplus(x\oplus y)=y$，故 CNOT 以自身为逆；(2) CNOT 不能写成两个单比特门的张量积
+$A\ot B$（见章末习题 5.9）——它是真正的“两比特”门。CNOT 最重要的用途是\textbf{生成
+纠缠}：$\CNOT\ket{+}\ket0=\frac{\ket{00}+\ket{11}}{\sqrt2}=\ket{\Phi^+}$，把乘积态
+变成了贝尔态（见本章例题~\ref{ex:ch5-bell}）。
+
+\subsection{CZ 门与 SWAP 门}
+
+\begin{definition}[受控相位门与交换门]
+\begin{equation}
+\qCZ\ket{x}\ket{y}=(-1)^{xy}\ket{x}\ket{y},
+\label{eq:ch5-cz}
+\end{equation}
+\begin{equation}
+\qSWAP\ket{x}\ket{y}=\ket{y}\ket{x}.
+\label{eq:ch5-swap}
+\end{equation}
+\end{definition}
+
+CZ 的矩阵是 $\diag(1,1,1,-1)$：仅当两个比特都是 $\ket1$ 时获得相位 $-1$。与 CNOT
+不同，CZ 的矩阵关于两个比特\textbf{对称}——谁是控制、谁是目标并无区别。SWAP 的矩阵为
+
+\[
+\qSWAP=\pmat{1&0&0&0\\0&0&1&0\\0&1&0&0\\0&0&0&1},
+\]
+
+它把两个量子比特的状态互换，其电路符号是两条线上的一对“$\times$”。一个常被问到的
+问题是：SWAP 是不是一种“新的基本门”？下面的例子给出否定的回答——三个 CNOT 就够了。
+
+\begin{qexample}{三个 CNOT 实现 SWAP}\label{ex:ch5-swap}
+证明 \cref{fig:ch5-swap} 中的电路（交替施加 $\CNOT_{1\to2}$、$\CNOT_{2\to1}$、
+$\CNOT_{1\to2}$，下标表示“控制 $\to$ 目标”）实现 SWAP 门。
+\sikao{按作用顺序把三个 CNOT 逐个作用到一般输入 $\ket{x}\ket{y}$ 上；若嫌符号抽象，
+可并列验证四个计算基状态。}
+\jiexi 设输入为 $\ket{x}\ket{y}$。按 \cref{eq:ch5-cnot} 逐次作用：
+\[
+\ket{x}\ket{y}\ \xrightarrow{\CNOT_{1\to2}}\ \ket{x}\ket{x\oplus y}
+\ \xrightarrow{\CNOT_{2\to1}}\ \ket{x\oplus(x\oplus y)}\ket{x\oplus y}
+=\ket{y}\ket{x\oplus y}
+\]
+\[
+\ \xrightarrow{\CNOT_{1\to2}}\ \ket{y}\ket{y\oplus(x\oplus y)}
+=\ket{y}\ket{x}.
+\]
+最后一步用了 $y\oplus(x\oplus y)=x$。对四个基状态的验证汇总于下表，与
+\cref{eq:ch5-swap} 的定义一致。
+\begin{center}
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+输入 & 第 1 个 CNOT 后 & 第 2 个 CNOT 后 & 第 3 个 CNOT 后 \\
+\midrule
+$\ket{00}$ & $\ket{00}$ & $\ket{00}$ & $\ket{00}$ \\
+$\ket{01}$ & $\ket{01}$ & $\ket{11}$ & $\ket{10}$ \\
+$\ket{10}$ & $\ket{11}$ & $\ket{01}$ & $\ket{01}$ \\
+$\ket{11}$ & $\ket{10}$ & $\ket{10}$ & $\ket{11}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\pingzhu{这个分解的物理含义很深：交换两个比特 = 让它们“交换两次信息”。注意中间态
+$\ket{01}\to\ket{11}$ 那一行，两个 CNOT 之后 $\ket{01}$ 变成了 $\ket{11}$——交换的过程
+中比特确实“去过对方那里”。}
+\end{qexample}
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{x}} & \ctrl{1} & \targ{}  & \ctrl{1} & \qw \\
+\lstick{\ket{y}} & \targ{}  & \ctrl{-1} & \targ{} & \qw
+\end{quantikz}
+\caption{用三个 CNOT 实现 SWAP：作用顺序为 $\CNOT_{1\to2}$、$\CNOT_{2\to1}$、
+$\CNOT_{1\to2}$，等价于 $\qSWAP$（见例题~\ref{ex:ch5-swap}）。}
+\label{fig:ch5-swap}
+\end{figure}
+
+\subsection{Toffoli 门与一般受控 \texorpdfstring{$U$}{U} 门}
+
+\begin{definition}[Toffoli 门]
+三比特门 $\qToff$（受控受控非门，即 Toffoli 门）的作用是
+\begin{equation}
+\qToff\ket{x}\ket{y}\ket{z}=\ket{x}\ket{y}\ket{z\oplus xy},
+\label{eq:ch5-toffoli}
+\end{equation}
+即前两个比特都取 $1$ 时翻转第三个比特，其 $8\times8$ 矩阵为单位矩阵把最后两行互换。
+\end{definition}
+
+第 1 章的例题已经见过 Toffoli：它是可逆的（以自身为逆），且令 $z=0$ 时输出
+$z\oplus xy=xy$ 恰为 $\mathsf{AND}$——\emph{Toffoli 门是通用经典门}，单靠它就能实现
+任意经典逻辑。在量子世界里它同样重要：许多量子算法（如第 8 章的 Shor 算法）都需要
+“多条件翻转”。电路符号如 \cref{fig:ch5-toffoli}：两个受控点连到同一个目标点。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{x}} & \ctrl{1} & \qw \\
+\lstick{\ket{y}} & \ctrl{1} & \qw \\
+\lstick{\ket{z}} & \targ{}  & \qw
+\end{quantikz}
+\caption{Toffoli 门：前两比特都是 $\ket1$ 时翻转第三比特。}
+\label{fig:ch5-toffoli}
+\end{figure}
+
+CNOT 与 Toffoli 的共同模式是“受控”：目标上做的操作取决于控制比特。最一般的形式是
+\textbf{受控 $U$ 门}。
+
+\begin{definition}[受控 $U$ 门]
+设 $U$ 为任意 $n$ 比特酉门。$n+1$ 比特的受控 $U$ 门定义为
+\begin{equation}
+\qCU\ket{x}\ket{\psi}=
+\begin{cases}
+\ket{x}\ket{\psi}, & x=0,\\
+\ket{x}\,U\ket{\psi}, & x=1,
+\end{cases}
+\label{eq:ch5-cu}
+\end{equation}
+其矩阵为分块对角 $\diag(\Id,U)=\proj{0}\ot\Id+\proj{1}\ot U$。
+\end{definition}
+
+取 $U=\X$ 即得 $\CNOT$，取 $U=\Z$ 即得 $\qCZ$，取 $U=\X$ 再加一个控制比特即得 Toffoli。
+电路符号：控制点用竖线连到写有 $U$ 的方框。\cref{eq:ch5-cu} 的投影分解
+$\qCU=\proj{0}\ot\Id+\proj{1}\ot U$ 非常有用——它把受控门“按控制比特取值拆开”，是
+下一小节与第 6 章所有相位反冲推导的共同起点。
+
+\subsection{相位反冲：目标不动，相位跑到了控制比特上}
+
+选一个特殊的输入：控制比特任意 $\ket{x}$，目标比特置于 $\ket{-}$。按
+\cref{eq:ch5-cnot} 逐项计算：
+
+\[
+\CNOT\ket{x}\ket{-}
+=\CNOT\ket{x}\frac{\ket0-\ket1}{\sqrt2}
+=\frac{\CNOT\ket{x}\ket0-\CNOT\ket{x}\ket1}{\sqrt2}
+=\frac{\ket{x}\ket{x}-\ket{x}\ket{1\oplus x}}{\sqrt2}.
+\]
+
+当 $x=0$ 时结果为 $\ket0\frac{\ket0-\ket1}{\sqrt2}=\ket0\ket{-}$；当 $x=1$ 时结果为
+$\ket1\frac{\ket1-\ket0}{\sqrt2}=-\ket1\ket{-}$。两种情况合并写成
+
+\begin{equation}
+\CNOT\ket{x}\ket{-}=(-1)^{x}\ket{x}\ket{-}.
+\label{eq:ch5-kickback}
+\end{equation}
+
+\begin{qnotice}{相位反冲（phase kickback）}
+\cref{eq:ch5-kickback} 的现象值得反复品味：\emph{目标比特 $\ket{-}$ 原封不动，控制
+比特的状态也没变，但“翻转与否”这个信息以相位 $(-1)^{x}$ 的形式写回了控制比特}。信息
+像是从目标比特“反冲”回了控制比特——这就是\textbf{相位反冲}。第 6 章将把它推广到一般
+黑箱：只要目标比特放 $\ket{-}$，函数值 $f(x)$ 就会以 $(-1)^{f(x)}$ 的相位形式出现在
+控制比特上，这是 Deutsch--Jozsa 等首批量子算法的灵魂。
+\end{qnotice}
+
+\section{通用门集}
+
+认识了这么多门，自然要问：\emph{要拼出任何量子电路，零件库里至少需要哪些门？}本节
+回答这个问题。
+
+\subsection{什么是“通用”}
+
+有限的门集只能拼出\textbf{有限多}种电路，而单比特门本身就有连续无穷多种，因此
+“用有限门集精确实现一切门”在原则上不可能。正确的概念是\textbf{近似}：
+
+\begin{definition}[通用门集]
+设 $\mathcal{G}$ 是一组量子门。若对任意 $n$ 比特酉变换 $U$ 与任意精度 $\varepsilon>0$，
+都存在一个由 $\mathcal{G}$ 中门组成的电路 $U'$，使得对所有归一化状态 $\ket{\psi}$ 都有
+$\norm{(U-U')\ket{\psi}}\le\varepsilon$，则称 $\mathcal{G}$ 是一个\textbf{通用门集}。
+\end{definition}
+
+“对所有状态误差都不超过 $\varepsilon$”意味着 $U'$ 与 $U$ 在物理上无法区分。
+
+\subsection{\texorpdfstring{$\{\Hh,S,T,\CNOT\}$}{\{H,S,T,CNOT\}} 是通用门集}
+
+\begin{theorem}[标准通用门集]\label{thm:ch5-universal}
+门集 $\{\Hh,S,T,\CNOT\}$ 是通用门集：任何 $n$ 比特酉变换都可以被这四个门组成的电路
+以任意精度近似。
+\end{theorem}
+
+本书不证明这一定理（完整证明可参考 Nielsen--Chuang 教材第 4.5 节），只说明它的结构。
+要点有二：
+
+\begin{itemize}
+  \item \textbf{单比特部分}：$\{\Hh,S,T\}$ 足以近似任何单比特门。$S=T^2$ 是冗余的，故
+  本质上是 $\{\Hh,T\}$；这正是前面提到的 Solovay--Kitaev 定理：$T$ 门绕 $z$ 轴的转角
+  $\pi/4$ 与 $\Hh$ 门配合，能以指数小的误差逼近任意旋转轴、任意转角的门。
+  \item \textbf{多比特部分}：$\CNOT$ 把各比特“连接”起来，负责生成纠缠。单比特门只能
+  在布洛赫球上各自旋转，没有 CNOT（或某个等价的两比特门），$n$ 比特空间永远是一堆
+  互不相干的球。
+\end{itemize}
+
+\subsection{为什么“单比特门 + CNOT”就够：直观论证}
+
+\begin{theorem}[单比特门 + CNOT 的通用性]\label{thm:ch5-univ2}
+任何 $n$ 比特酉变换都可以分解为单比特门与 CNOT 门的乘积。
+\end{theorem}
+
+证明分三步，每一步都有清晰的几何图像：
+
+\begin{enumerate}
+  \item \textbf{二能级分解（叙述）}。可以证明（线性代数中的标准事实）：任何
+  $2^n\times2^n$ 酉矩阵都能分解成若干个\textbf{二能级酉}的乘积——二能级酉是指只
+  非平凡地作用在计算基中\textbf{两个}基矢张成的子空间上、其余基矢全部不动的酉矩阵。
+  形象地说：任意大旋转都能拆成一串“只动两个基矢”的小旋转。
+  \item \textbf{二能级酉 $\Rightarrow$ 单比特门 + 多受控非门}。设二能级酉 $U$ 作用在
+  $\ket{a}$、$\ket{b}$ 上。先找一串多受控非门（控制点可多可少）把 $\ket{a},\ket{b}$
+  “搬”到只差一个比特的两个基矢（例如 $\ket{0\cdots0}$ 与 $\ket{10\cdots0}$，搬移路线
+  由 Gray 码保证每步只翻一个比特），此时 $U$ 变成某一个比特上的单比特门；做完单比特门
+  后再沿原路搬回去。由于多受控非门以自身为逆，“去程”与“回程”恰好互相抵消。
+  \item \textbf{多受控非门 $\Rightarrow$ CNOT + 单比特门}。受控点数多于 $1$ 的门
+  （含 Toffoli）可以用 CNOT 与单比特门拼出（例如 Toffoli 可用 $6$ 个 CNOT 与若干
+  $T$、$\Hh$ 门实现；具体构造留作挑战题）。辅助比特（ancilla）可以在受控点很多时
+  进一步化简电路。
+\end{enumerate}
+
+三步合起来：任意酉 $\to$ 二能级酉 $\to$ 单比特门 + 多受控非门 $\to$ 单比特门 + CNOT。
+再结合 Solovay--Kitaev 把连续的单比特门离散化，就得到 \cref{thm:ch5-universal}。
+
+\subsection{经典电路如何嵌入量子电路}
+
+量子电路不仅能做“量子的事”，也能做“一切经典的事”。把第 1 章的经典电路逐门翻译即可：
+
+\begin{itemize}
+  \item $\mathsf{NOT}$ 门 $\leftrightarrow$ $\X$ 门；
+  \item $\mathsf{AND}$ 门 $\leftrightarrow$ Toffoli 门 + 一个初始化为 $\ket0$ 的辅助比特
+  （第 1 章例题 1.2：$(x,y,0)\mapsto(x,y,xy)$）；
+  \item $\mathsf{OR}$ 门 $\leftrightarrow$ 德摩根律 $\mathsf{OR}(x,y)=
+  \mathsf{NOT}\bigl(\mathsf{AND}(\mathsf{NOT}\,x,\mathsf{NOT}\,y)\bigr)$，用两个 $\X$
+  加一个 Toffoli 加一个 $\X$ 实现；
+  \item \textbf{扇出}（把一位复制成多位）$\leftrightarrow$ CNOT 门：以 $\ket0$ 为
+  目标比特，$\CNOT\ket{x}\ket0=\ket{x}\ket{x}$ 就把 $x$ “抄”了一份——但只对计算基
+  有效，见 \cref{sec:ch5-identities} 的讨论。
+\end{itemize}
+
+于是任何经典电路都可以改写成作用在“输入比特 + 辅助比特”上的\textbf{可逆}量子电路，
+输出与垃圾信息都写在明处。这正是第 1 章 Landauer--Bennett 讨论的落地：\emph{量子电路
+是可逆计算的天然框架}——每个门自带逆门，擦除不是免费的而是根本不需要的（把辅助比特
+“反算”回去即可回收，称为\textbf{反计算}（uncomputation），第 8 章会实际使用）。从
+这个角度看，量子电路模型不是对经典电路的“神秘改造”，而是把经典电路理论中
+“可逆化”这条支线做到了极致。
+
+\section{电路语言与恒等式}\label{sec:ch5-identities}
+
+\subsection{quantikz 电路语法}
+
+本书所有电路图都用 quantikz 宏包绘制。以 \cref{fig:ch5-bell} 的贝尔态制备电路为例，
+其源码是：
+
+\begin{lstlisting}
+\begin{quantikz}
+  \lstick{\ket{0}} & \gate{\Hh} & \ctrl{1} & \qw \\
+  \lstick{\ket{0}} & \qw        & \targ{}  & \qw
+\end{quantikz}
+\end{lstlisting}
+
+各行指令的含义：
+
+\begin{itemize}
+  \item 每一行对应一条量子线，行内用 \verb|&| 分隔时间列，\verb|\\| 换行；
+  \item \verb|\lstick{...}|：最左端的输入状态标签；
+  \item \verb|\gate{...}|：方框门，框内写门名；
+  \item \verb|\ctrl{n}|：受控点，竖线向下延伸 $n$ 行；\verb|\targ{}|：目标点；
+  \item \verb|\qw|：量子线直接通过；\verb|\meter{}|：测量；\verb|\qwbundle{}|：多量子
+  比特线束记号。
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{0}} & \gate{\Hh} & \ctrl{1} & \qw \\
+\lstick{\ket{0}} & \qw        & \targ{}  & \qw
+\end{quantikz}
+\caption{贝尔态制备电路：$\ket{00}\to\ket{\Phi^+}=\frac{\ket{00}+\ket{11}}{\sqrt2}$。}
+\label{fig:ch5-bell}
+\end{figure}
+
+\subsection{读电路的方法论：逐列演算}
+
+\begin{qmethod}{读电路：把状态“逐列推进”}
+读任何量子电路都可用同一种笨而可靠的办法：
+\begin{enumerate}
+  \item 写下输入状态 $\ket{\psi_0}$；
+  \item 从最左一列开始，把该列所有门的张量积作为 $U_{\text{列}}$ 作用到当前状态上，
+  得到新状态 $\ket{\psi_k}=U_{\text{列}}\ket{\psi_{k-1}}$（记住 \cref{eq:ch5-order} 的
+  顺序约定：同一列内互不干扰，逐列左乘即可）；
+  \item 若当前状态是叠加 $\sum_i c_i\ket{b_i}$，利用\textbf{线性性}逐项作用——这相当于
+  同时追踪所有分支；
+  \item 遇到受控门，按 \cref{eq:ch5-cu} 的投影分解拆成“控制为 $0$ 的分支 + 控制为 $1$
+  的分支”分别计算；
+  \item 遇到测量，按 Born 规则给出各结果的概率与坍缩后的状态；
+  \item 直到最右端，得到输出状态（或输出分布）。
+\end{enumerate}
+这个方法在第 6 章将反复使用——所有量子算法推导本质上都是“逐列演算”。
+\end{qmethod}
+
+\subsection{三条基本恒等式}
+
+\textbf{恒等式一：$H$ 把 $X$ 与 $Z$ 互换。}直接做矩阵乘法：
+
+\begin{equation}
+\Hh\X\Hh
+=\frac12\pmat{1&1\\1&-1}\pmat{0&1\\1&0}\pmat{1&1\\1&-1}
+=\frac12\pmat{1&1\\1&-1}\pmat{1&-1\\1&1}
+=\pmat{1&0\\0&-1}=\Z ,
+\label{eq:ch5-hxh}
+\end{equation}
+
+\begin{equation}
+\Hh\Z\Hh
+=\frac12\pmat{1&1\\1&-1}\pmat{1&0\\0&-1}\pmat{1&1\\1&-1}
+=\frac12\pmat{1&1\\1&-1}\pmat{1&1\\-1&1}
+=\pmat{0&1\\1&0}=\X .
+\label{eq:ch5-hzh}
+\end{equation}
+
+因为 $\Hh^2=\Id$，两式等价于 $\X=\Hh\Z\Hh$、$\Z=\Hh\X\Hh$：\emph{用 $H$ 做相似变换，
+$X$ 与 $Z$ 互换}。物理解读：$\Hh$ 把 $z$ 基换成 $x$ 基，于是“在 $x$ 基里的比特翻转”
+就是“在 $z$ 基里的相位翻转”。
+
+\textbf{恒等式二：$H\ot H$ 夹住 CNOT，控制与目标互换。}先用投影分解写
+$\CNOT=\proj{0}\ot\Id+\proj{1}\ot\X$，再算
+
+\begin{equation}
+(\Hh\ot\Hh)\,\CNOT\,(\Hh\ot\Hh)
+=(\Hh\proj{0}\Hh)\ot\Id+(\Hh\proj{1}\Hh)\ot(\Hh\X\Hh)
+=\proj{+}\ot\Id+\proj{-}\ot\Z,
+\label{eq:ch5-conj-mid}
+\end{equation}
+
+其中 $\Hh\proj{0}\Hh=\proj{+}$、$\Hh\proj{1}\Hh=\proj{-}$ 可由 \cref{eq:ch5-hadamard}
+直接验证，$\Hh\X\Hh=\Z$ 来自 \cref{eq:ch5-hxh}。再把投影写回 Pauli 矩阵：
+$\proj{\pm}=\frac{\Id\pm\X}{2}$，得
+
+\begin{equation}
+(\Hh\ot\Hh)\,\CNOT\,(\Hh\ot\Hh)
+=\frac{\Id+\X}{2}\ot\Id+\frac{\Id-\X}{2}\ot\Z
+=\frac{\Id\ot\Id+\X\ot\Id+\Id\ot\Z-\X\ot\Z}{2}.
+\label{eq:ch5-conj}
+\end{equation}
+
+另一方面，“目标在上、控制在下”的 CNOT（记 $\CNOT'$）按同样方式展开为
+$\CNOT'=\Id\ot\proj{0}+\X\ot\proj{1}=\Id\ot\frac{\Id+\Z}{2}+\X\ot\frac{\Id-\Z}{2}$，
+恰好也是 \cref{eq:ch5-conj} 右端。因此
+
+\begin{equation}
+(\Hh\ot\Hh)\,\CNOT\,(\Hh\ot\Hh)=\CNOT',
+\label{eq:ch5-conj-result}
+\end{equation}
+
+即如 \cref{fig:ch5-conj} 所示：\emph{两端各加 $H$ 门，CNOT 的控制与目标互换}。物理
+解读：$H$ 把 $z$ 基换成 $x$ 基，而在 $x$ 基里“谁是控制”恰好反过来——$\ket\pm$ 是
+$\X$ 的特征态，却会被 $\Z$ 翻转。
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{a}} & \gate{\Hh} & \ctrl{1} & \gate{\Hh} & \qw \\
+\lstick{\ket{b}} & \gate{\Hh} & \targ{}  & \gate{\Hh} & \qw
+\end{quantikz}
+\qquad $=$ \qquad
+\begin{quantikz}
+\lstick{\ket{a}} & \targ{}  & \qw \\
+\lstick{\ket{b}} & \ctrl{-1} & \qw
+\end{quantikz}
+\caption{恒等式 $(\Hh\ot\Hh)\CNOT(\Hh\ot\Hh)=\CNOT'$：两端各加一个 $H$，控制与目标互换
+（\cref{eq:ch5-conj-result}）。}
+\label{fig:ch5-conj}
+\end{figure}
+
+\textbf{恒等式三（否定式）：扇出不存在。}经典电路中“扇出”随手可得——把一位复制成
+多位。量子电路里行吗？设想存在一个“复制门”$U$ 对某个状态 $\ket{\psi}$ 满足
+$U\ket{\psi}\ket0=\ket{\psi}\ket{\psi}$，对另一个状态 $\ket{\phi}$ 同样成立。由
+\cref{prop:unitary}（酉变换保内积）：
+
+\[
+\braket{\phi}{\psi}=\braket{\phi}{\psi}\,\braket{\phi}{\psi}
+\quad\Longrightarrow\quad \braket{\phi}{\psi}\in\{0,1\}.
+\]
+
+而一般状态的内积可以是 $0$ 与 $1$ 之间的任何复数，矛盾。结论：\emph{不存在能复制任意
+未知量子态的酉门}（不可克隆定理）。CNOT 的“复制”$\CNOT\ket{x}\ket0=\ket{x}\ket{x}$
+只在计算基上成立：换成 $\ket+$，$\CNOT\ket{+}\ket0=\ket{\Phi^+}$ 是纠缠态，绝不是
+$\ket+\ket+$。所以量子电路设计中没有免费的扇出，需要“同一份信息多处使用”时，必须
+通过纠缠显式地搬运——这是量子电路与经典电路最深刻的差异之一。
+
+\subsection{例题：合成、逐列演算与状态制备}
+
+\begin{qexample}{用 $H$ 与 $P$ 合成旋转门}
+证明恒等式
+\begin{equation}
+\Hh\,P(\theta)\,\Hh=\e^{\im\theta/2}\Rx{\theta},
+\label{eq:ch5-hph}
+\end{equation}
+并由此重新推出 \cref{eq:ch5-hzh}。
+\sikao{直接做三个矩阵的乘法；全局相位 $\e^{\im\theta/2}$ 在量子力学中不可观测，可以
+“提取”出来。}
+\jiexi 由 \cref{eq:ch5-phase} 与 \cref{eq:ch5-hadamard}：
+\[
+P(\theta)\Hh=\frac{1}{\sqrt2}\pmat{1&1\\ \e^{\im\theta}&-\e^{\im\theta}},
+\]
+再左乘 $\Hh$：
+\[
+\Hh P(\theta)\Hh
+=\frac12\pmat{1&1\\1&-1}\pmat{1&1\\ \e^{\im\theta}&-\e^{\im\theta}}
+=\frac12\pmat{1+\e^{\im\theta}&1-\e^{\im\theta}\\1-\e^{\im\theta}&1+\e^{\im\theta}}.
+\]
+用欧拉公式化简各元素：$\frac{1+\e^{\im\theta}}{2}=\e^{\im\theta/2}\cos\frac\theta2$，
+$\frac{1-\e^{\im\theta}}{2}=-\im\,\e^{\im\theta/2}\sin\frac\theta2$（后者由
+$1-\e^{\im\theta}=-\im\e^{\im\theta/2}\cdot2\sin\frac\theta2$ 得到）。于是
+\[
+\Hh P(\theta)\Hh
+=\e^{\im\theta/2}
+\pmat{\cos\frac{\theta}{2}&-\im\sin\frac{\theta}{2}\\[2pt]-\im\sin\frac{\theta}{2}&\cos\frac{\theta}{2}}
+=\e^{\im\theta/2}\Rx{\theta},
+\]
+最后一步用了 \cref{eq:ch5-rotx}。取 $\theta=\pi$：$P(\pi)=\Z$，
+$\e^{\im\pi/2}\Rx{\pi}=\im\cdot(-\im\X)=\X$，恰为 \cref{eq:ch5-hzh}。
+\pingzhu{“相位门夹在 $H$ 之间 = 旋转门”这句话值得记牢：它说明 $\{H,P\}$ 族已经能造出
+任意绕 $x$ 轴的旋转，再配合 \cref{thm:ch5-zy} 的 Z--Y 分解（$R_y$ 可类似地用
+$\Hh P(\theta)\Hh$ 再绕 $z$ 轴转出来），理论上 $\{H,P\}$ 就足以近似一切单比特门——
+这正是 Solovay--Kitaev 定理的具体雏形。}
+\end{qexample}
+
+\begin{qexample}{三比特电路的逐列演算：GHZ 态}\label{ex:ch5-ghz}
+用 \cref{fig:ch5-ghz} 的电路（$\Hh$ 作用在第 1 比特，$\CNOT_{1\to2}$，再
+$\CNOT_{2\to3}$）从 $\ket{000}$ 出发，逐列写出每列之后的状态，并给出最终状态下测量
+三个比特得到 $000$ 与 $111$ 的概率。
+\sikao{严格按“逐列演算”法推进：先 $\Hh\ot\Id\ot\Id$，再 $\CNOT_{1\to2}\ot\Id$，最后
+$\Id\ot\CNOT_{2\to3}$；利用线性性逐项作用。}
+\jiexi 逐列计算：
+\[
+\ket{\psi_0}=\ket{000}
+\ \xrightarrow{\Hh\ot\Id\ot\Id}\
+\ket{\psi_1}=\frac{\ket0+\ket1}{\sqrt2}\ket{00}
+=\frac{\ket{000}+\ket{100}}{\sqrt2},
+\]
+\[
+\xrightarrow{\CNOT_{1\to2}\ot\Id}\
+\ket{\psi_2}=\frac{\ket{000}+\ket{110}}{\sqrt2}
+\ \xrightarrow{\Id\ot\CNOT_{2\to3}}\
+\ket{\psi_3}=\frac{\ket{000}+\ket{111}}{\sqrt2}.
+\]
+最后一步：第二项 $\ket{110}$ 中第 2 比特为 $1$，故第 3 比特翻转成 $\ket{111}$。
+最终态
+\[
+\ket{\mathrm{GHZ}}=\frac{\ket{000}+\ket{111}}{\sqrt2}
+\]
+称为三比特 \textbf{GHZ 态}（Greenberger--Horne--Zeilinger 态）。按 Born 规则，测量三个
+比特得到 $000$ 的概率为 $\abs{1/\sqrt2}^2=1/2$，得到 $111$ 的概率也是 $1/2$，其余六种
+结果的概率都是 $0$。
+\pingzhu{GHZ 态是贝尔态的三体推广：三个比特“同生共死”——第一个比特测出 $0$，另两个
+比特\textbf{必然}也是 $0$。逐列演算之所以可靠，是因为每一列都是线性变换，叠加态的
+分支可以互不干扰地并行推进。}
+\end{qexample}
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{0}} & \gate{\Hh} & \ctrl{1} & \qw      & \qw \\
+\lstick{\ket{0}} & \qw        & \targ{}  & \ctrl{1} & \qw \\
+\lstick{\ket{0}} & \qw        & \qw      & \targ{}  & \qw
+\end{quantikz}
+\caption{三比特 GHZ 态制备电路：$\ket{000}\to\frac{\ket{000}+\ket{111}}{\sqrt2}$
+（例题~\ref{ex:ch5-ghz}）。}
+\label{fig:ch5-ghz}
+\end{figure}
+
+\begin{qexample}{贝尔态制备电路}\label{ex:ch5-bell}
+验证 \cref{fig:ch5-bell} 的电路从四个计算基输入出发，分别制备出四个贝尔态，并填写下表。
+\sikao{每次先算 $\Hh\ot\Id$ 后的一列，再算 CNOT 后的一列；CNOT 只翻转“控制比特为 $1$
+的分支”中的目标比特。}
+\jiexi 以输入 $\ket{11}$ 为例：
+$\Hh\ot\Id$ 后为 $\frac{\ket0-\ket1}{\sqrt2}\ket1=\frac{\ket{01}-\ket{11}}{\sqrt2}$；
+CNOT 后第二项翻转得 $\frac{\ket{01}-\ket{10}}{\sqrt2}=\ket{\Psi^-}$。四个输入的结果为：
+\begin{center}
+\begin{tabular}{@{}cccc@{}}
+\toprule
+输入 & $\Hh\ot\Id$ 之后 & CNOT 之后 & 贝尔态 \\
+\midrule
+$\ket{00}$ & $\frac{\ket{00}+\ket{10}}{\sqrt2}$ & $\frac{\ket{00}+\ket{11}}{\sqrt2}$ & $\ket{\Phi^+}$ \\
+$\ket{01}$ & $\frac{\ket{01}+\ket{11}}{\sqrt2}$ & $\frac{\ket{01}+\ket{10}}{\sqrt2}$ & $\ket{\Psi^+}$ \\
+$\ket{10}$ & $\frac{\ket{00}-\ket{10}}{\sqrt2}$ & $\frac{\ket{00}-\ket{11}}{\sqrt2}$ & $\ket{\Phi^-}$ \\
+$\ket{11}$ & $\frac{\ket{01}-\ket{11}}{\sqrt2}$ & $\frac{\ket{01}-\ket{10}}{\sqrt2}$ & $\ket{\Psi^-}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\pingzhu{这个两门小电路是全书中出现频率最高的电路：$H$ 制造叠加，CNOT 把叠加“编织”成
+纠缠。四个贝尔态构成两比特空间的规范正交基，是量子隐形传态（第 4 章）、超密编码与
+量子纠错的基础。}
+\end{qexample}
+
+\begin{table}[htbp]
+\centering
+\caption{常用量子门汇总（逆门省略全局相位；$x,y,z\in\{0,1\}$）}
+\label{tab:ch5-gates}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+门 & 矩阵 & 电路符号 & 作用 & 逆门 \\
+\midrule
+$\X$ & $\pmat{0&1\\1&0}$ & 方框 $X$ & $\X\ket{x}=\ket{1\oplus x}$ & $\X$ \\
+$\Y$ & $\pmat{0&-\im\\ \im&0}$ & 方框 $Y$ & $\Y\ket{0}=\im\ket1$，$\Y\ket{1}=-\im\ket0$ & $\Y$ \\
+$\Z$ & $\pmat{1&0\\0&-1}$ & 方框 $Z$ & $\Z\ket{x}=(-1)^{x}\ket{x}$ & $\Z$ \\
+$\Hh$ & $\frac1{\sqrt2}\pmat{1&1\\1&-1}$ & 方框 $H$ & $\Hh\ket{x}=\frac{\ket0+(-1)^x\ket1}{\sqrt2}$ & $\Hh$ \\
+$S$ & $\pmat{1&0\\0&\im}$ & 方框 $S$ & $S\ket{x}=\im^{x}\ket{x}$ & $S^\dagger$ \\
+$T$ & $\pmat{1&0\\0&\e^{\im\pi/4}}$ & 方框 $T$ & $T\ket{x}=\e^{\im\pi x/4}\ket{x}$ & $T^\dagger$ \\
+$P(\varphi)$ & $\pmat{1&0\\0&\e^{\im\varphi}}$ & 方框 $P$ & 给 $\ket1$ 乘 $\e^{\im\varphi}$ & $P(-\varphi)$ \\
+$\Rx{\theta}$ & $\pmat{\cos\frac\theta2&-\im\sin\frac\theta2\\-\im\sin\frac\theta2&\cos\frac\theta2}$ & 方框 $R_x$ & 绕 $x$ 轴转 $\theta$ & $\Rx{-\theta}$ \\
+$\Ry{\theta}$ & $\pmat{\cos\frac\theta2&-\sin\frac\theta2\\\sin\frac\theta2&\cos\frac\theta2}$ & 方框 $R_y$ & 绕 $y$ 轴转 $\theta$ & $\Ry{-\theta}$ \\
+$\Rz{\theta}$ & $\pmat{\e^{-\im\theta/2}&0\\0&\e^{\im\theta/2}}$ & 方框 $R_z$ & 绕 $z$ 轴转 $\theta$ & $\Rz{-\theta}$ \\
+$\CNOT$ & $\pmat{1&0&0&0\\0&1&0&0\\0&0&0&1\\0&0&1&0}$ & $\bullet$---$\oplus$ & $\ket{x}\ket{y}\to\ket{x}\ket{x\oplus y}$ & $\CNOT$ \\
+$\qCZ$ & $\diag(1,1,1,-1)$ & $\bullet$---$\bullet$ & $\ket{x}\ket{y}\to(-1)^{xy}\ket{x}\ket{y}$ & $\qCZ$ \\
+$\qSWAP$ & $\pmat{1&0&0&0\\0&0&1&0\\0&1&0&0\\0&0&0&1}$ & $\times$---$\times$ & $\ket{x}\ket{y}\to\ket{y}\ket{x}$ & $\qSWAP$ \\
+$\qToff$ & 见 \cref{eq:ch5-toffoli} & $\bullet\ \bullet$---$\oplus$ & $\ket{x}\ket{y}\ket{z}\to\ket{x}\ket{y}\ket{z\oplus xy}$ & $\qToff$ \\
+$\qCU$ & $\diag(\Id,U)$ & $\bullet$---方框 $U$ & 控制为 $1$ 时作用 $U$ & 受控 $\adj U$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 量子门 = 酉矩阵：保内积、保概率、可逆；门的乘积、张量积、逆仍是门。作用顺序
+  约定：电路从左到右是 $U_1,\dots,U_m$，矩阵乘积是 $U_m\cdots U_1$。
+  \item 单比特门 = 布洛赫球旋转（可差全局相位）：$\X,\Y,\Z$ 是绕三轴转 $\pi$ 的翻转，
+  $\Hh$ 绕 $45^\circ$ 轴转 $\pi$，$P(\varphi)$ 绕 $z$ 轴转 $\varphi$；旋转门
+  $\Rx{\theta}=\e^{-\im\theta\X/2}$ 等由 $A^2=\Id\Rightarrow\e^{\im\theta A}
+  =\cos\theta\,\Id+\im\sin\theta\,A$ 导出。任意单比特门 $U=\e^{\im\alpha}
+  \Rz{\beta}\Ry{\gamma}\Rz{\delta}$（Z--Y 分解），并可由 $\{\Hh,S,T\}$ 以任意精度近似
+  （Solovay--Kitaev）。
+  \item 多比特门：$\CNOT\ket{x}\ket{y}=\ket{x}\ket{x\oplus y}$ 生成纠缠；$\qCZ$ 给
+  $\ket{11}$ 加负号；$\qSWAP$ 可由三个 CNOT 实现；Toffoli 是通用经典门；一般受控门
+  $\qCU=\proj{0}\ot\Id+\proj{1}\ot U$。
+  \item 相位反冲：目标置 $\ket{-}$ 时 $\CNOT\ket{x}\ket{-}=(-1)^x\ket{x}\ket{-}$——信息
+  以相位形式写回控制比特，是第 6 章算法的基础。
+  \item $\{\Hh,S,T,\CNOT\}$ 是通用门集；经典电路可经 Toffoli + 辅助比特可逆化后嵌入
+  量子电路；量子电路没有扇出（不可克隆定理）。
+  \item 电路恒等式：$\Hh\X\Hh=\Z$、$\Hh\Z\Hh=\X$、$(\Hh\ot\Hh)\CNOT(\Hh\ot\Hh)=\CNOT'$
+  （控制目标互换）。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\paragraph*{基础题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em]
+\item 验证 $\X,\Y,\Z$ 都是酉矩阵且 Hermitian（即 $\adj{\X}=\X$、$\X^2=\Id$ 等），并
+计算 $\X\Y$、$\Y\Z$、$\Z\X$，验证 $\X\Y=\im\Z$、$\Y\Z=\im\X$、$\Z\X=\im\Y$。
+（提示：按矩阵乘法逐项计算。）
+\item 直接计算验证 $\Hh\ket{+}=\ket0$ 与 $\Hh\ket{-}=\ket1$，并说明 $\Hh$ 以自身为逆。
+\item 计算 $S^2$、$T^2$、$T^4$，验证 $S^2=\Z$；并把 $S$、$T$ 写成 $P(\varphi)$ 的形式。
+\item 用 \cref{lem:ch5-exp} 写出 $\e^{-\im\theta\Y/2}$ 的矩阵，验证它与
+\cref{eq:ch5-roty} 一致。
+\item 写出 CNOT 的 $4\times4$ 矩阵，验证它是酉矩阵；并验证 $\CNOT^2=\Id\ot\Id$。
+\item 用逐列演算验证：把 $\ket{10}$ 输入 \cref{fig:ch5-bell} 的电路，输出为
+$\ket{\Phi^-}=\frac{\ket{00}-\ket{11}}{\sqrt2}$。
+\end{enumerate}
+
+\paragraph*{进阶题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em,resume]
+\item 完整验证恒等式 $\Hh P(\theta)\Hh=\e^{\im\theta/2}\Rx{\theta}$
+（\cref{eq:ch5-hph}）；取 $\theta=\pi$ 推出 $\Hh\Z\Hh=\X$；再用矩阵乘法直接证明
+$\Hh\X\Hh=\Z$。
+\item 求 Hadamard 门的 Z--Y 分解：验证
+$\Hh=\e^{\im\pi/2}\Ry{\pi/2}\Rz{\pi}$。（提示：先写出 $\Rz{\pi}=\diag(-\im,\im)$，
+再左乘 $\Ry{\pi/2}$ 的矩阵，最后乘 $\im$。）
+\item 证明不存在单比特门 $A,B$ 使 $\CNOT=A\ot B$。（提示：若存在，比较作用在
+$\ket{00}$、$\ket{01}$、$\ket{10}$ 上的结果；例如由 $\CNOT\ket{00}=\ket{00}$ 可推出
+$A\ket0$、$B\ket0$ 都是 $\ket0$ 的倍数，再与 $\CNOT\ket{10}=\ket{11}$ 矛盾。）
+\item 验证相位反冲的“双向性”：$\CNOT\ket{+}\ket{-}=\ket{-}\ket{-}$，并画出对应电路。
+（提示：$\ket{+}\ket{-}=\frac{\ket0+\ket1}{\sqrt2}\ket{-}$，两个分支分别用
+\cref{eq:ch5-kickback}。）
+\item 用 \cref{eq:ch5-conj-mid} 的投影展开方法证明
+$\qCZ=(\Id\ot\Hh)\,\CNOT\,(\Id\ot\Hh)$。
+\end{enumerate}
+
+\paragraph*{挑战题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em,resume]
+\item 已知结果：实现 SWAP 至少需要 3 个 CNOT（加任意单比特门也少于 3 个不够）。试从
+“一个 CNOT 只能生成/消除有限的纠缠”这一角度给出直觉解释，并尝试说明为什么 1 个或
+2 个 CNOT 加任意单比特门不可能把 $\ket{01}$ 与 $\ket{10}$ 互换而不影响 $\ket{00}$ 与
+$\ket{11}$。
+\item （选做）查阅资料，写出用 $6$ 个 CNOT 与若干 $T,\Hh$ 门实现 Toffoli 门的电路，
+并用“逐列演算”法验证其中一列。
+\end{enumerate}

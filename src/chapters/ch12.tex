@@ -1,0 +1,536 @@
+% ======================================================================
+% 第 12 章 量子硬件与实现技术
+% 说明：本章只使用 preamble.tex 中定义的宏（\ket \bra \op \avg \Tr \X \Y
+% \Z \Hh \CNOT 等），不加载任何宏包、不重复定义。
+% ======================================================================
+\chapter{量子硬件与实现技术}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 逐条解释 DiVincenzo 判据（$5+2$ 条），并举例说明当前技术如何满足它们；
+  \item 用“谐振子 vs 非谐振子”的对比解释 Transmon 比特为何需要约瑟夫森结的非线性；
+  \item 说出离子阱、光子等主要实现平台的比特载体与基本工作方式；
+  \item 区分 $T_{1}$（能量弛豫）与 $T_{2}$（相位相干），并计算相位阻尼信道的具体例子；
+  \item 解释门保真度、随机基准测试（RB）与量子体积（QV）的定义与含义；
+  \item 画出量子计算机控制栈的分层框图，描述编译器与云平台的工作流程。
+\end{itemize}
+\end{goals}
+
+前面各章把量子计算机当作一台抽象的机器：量子比特服从第 3 章的数学规则，量子门是第 5 章
+的幺正矩阵，算法由第 6--9 章的电路描述，噪声则由第 11 章的纠错码对付。可是，一台真实的
+量子计算机终究要用\textbf{物理系统}造出来：超导电路、被激光囚禁的离子、单个光子……本章
+回答三个朴素的问题：\emph{什么样的物理系统有资格当量子比特}（\cref{sec:divincenzo}）？
+\emph{现有的主流实现各有什么本事与短板}（\cref{sec:platforms}）？\emph{噪声如何度量、
+架构如何组织，用户如何使用这台机器}（\cref{sec:decoherence}--\ref{sec:arch}）？本章几乎
+不需要新数学，重点是建立“从物理到比特”的抽象层思维。
+
+\section{DiVincenzo 判据：什么系统有资格做量子计算机}\label{sec:divincenzo}
+
+2000 年，理论物理学家 DiVincenzo 提出了判断一个物理系统能否作为量子计算机的五条必要
+判据（外加两条与量子通信相关的补充判据），至今仍是量子硬件设计的“宪法”。逐条来看。
+
+\begin{enumerate}
+  \item \textbf{可扩展的、特征明确的量子比特}。系统要能容纳大量比特，且每个比特的两个
+  能级（或自由度）明确定义、可以单独寻址。\emph{现状}：超导平台已集成 $100\sim1000+$
+  个 Transmon 比特（IBM 的 Condor 芯片集成 $1121$ 个比特），离子阱通过分段电极与光镊
+  阵列扩展到几十到上百离子，中性原子平台用光镊阵列排布数千个原子。
+  \item \textbf{能够初始化到已知基准态}（通常为 $\ket{0}$）。计算前必须把所有比特复位。
+  \emph{现状}：超导比特在约 $10$ mK 的稀释制冷机中自然弛豫到基态，再辅以主动复位
+  （测量反馈或复位脉冲），保真度 $>99\%$；离子阱用光泵浦把电子态泵到确定能级，保真度
+  接近 $99.9\%$；光子比特“制备 $\ket{0}$”天然就是产生一个单光子。
+  \item \textbf{退相干时间足够长}——显著长于门操作时间，才有机会在比特“坏掉”之前完成
+  计算。\emph{现状}：门操作时间 $10^{-9}\sim10^{-4}$ 秒量级，而相干时间
+  $10^{-4}\sim10^{0}$ 秒量级，二者比值在 $10^{2}\sim10^{7}$ 之间（\cref{tab:ch12-metrics}）。
+  \item \textbf{拥有通用量子门集}。能实现任意单比特门与至少一种纠缠双比特门（如
+  $\CNOT$、受控相位、Mølmer--Sørensen 门）。\emph{现状}：各平台都实现了高保真通用门集
+  （保真度 $99\%$ 以上），详见 \cref{sec:platforms}。
+  \item \textbf{能够对单比特进行测量}。计算结束时要按比特读出结果。\emph{现状}：超导用
+  色散读出（比特与读出谐振腔耦合，测量腔的频率移动），保真度 $98\%\sim99.9\%$；离子阱
+  用荧光探测（亮暗代表 $0/1$），保真度 $>99.9\%$；光子用单光子探测器直接探测。
+\end{enumerate}
+
+针对\textbf{量子通信}的补充两条：
+
+\begin{enumerate}
+  \setcounter{enumi}{5}
+  \item \textbf{静止比特与飞行比特的相互转换}。计算用的“静止”比特要能把状态转移给
+  “飞行”比特（光子），反之亦然。\emph{现状}：离子、原子、自旋都能通过受激发射/吸收把
+  状态映射到光子态；超导微波光子与比特的强耦合也实现了类似转换。
+  \item \textbf{飞行比特的忠实传输}。光子沿光纤或自由空间传播时状态要保真。\emph{现状}：
+  电信波段光纤损耗约 $0.2$ dB/km，配合量子中继可实现长距离纠缠分发（量子密钥分发已商用）。
+\end{enumerate}
+
+\begin{qmethod}{从物理系统到比特：抽象层思维}
+DiVincenzo 判据的精髓在于\textbf{抽象分层}：它不谈“用什么材料”，只谈“比特层需要哪些
+能力”。设计者先在抽象层写清“初始化—门—测量—相干”的需求，再回到物理层寻找满足需求的
+系统。用户写算法时面对的是 Qiskit 电路而非芯片图纸，靠的正是这层抽象。工程中“先定义
+接口，再实现细节”的思维方式，在这里一模一样。
+\end{qmethod}
+
+\section{主流物理实现}\label{sec:platforms}
+
+一个量子比特就是一个\textbf{可控的二能级系统}，难点在于：自然界里真正的“二能级”系统
+极少，多数系统有等间距的能级阶梯（谐振子），难以单独操纵最低两能级。不同平台解决这个
+问题的物理手段不同，构成了各具特色的技术路线。
+
+\subsection{超导量子比特：Transmon}
+
+\textbf{物理直觉}。由电容 $C$ 与电感 $L$ 组成的 $LC$ 谐振电路是量子化的\textbf{谐振子}：
+能级等间距排列，$E_{n}=\hbar\omega(n+\tfrac12)$。等间距意味着：驱动 $\ket{0}\to\ket{1}$
+跃迁的微波脉冲与驱动 $\ket{1}\to\ket{2}$ 的脉冲频率\emph{完全相同}——比特会在 $\ket{0},
+\ket{1},\ket{2},\dots$ 之间一路“泄露”上去，无法被当作二能级系统。解决问题的关键是
+约瑟夫森结：它等效于一个\textbf{非线性电感}，使能级变成\textbf{非谐振子}谱：
+\begin{equation}
+E_{n}\approx\hbar\omega_{01}\,n-\frac{\hbar\abs{\alpha}}{2}n(n-1),
+\qquad \omega_{01}=2\pi\times5\ \text{GHz},\quad \alpha/2\pi\approx-300\ \text{MHz},
+\label{eq:ch12-anharm}
+\end{equation}
+其中 $\abs{\alpha}$ 称为\textbf{非谐性}。$\ket{0}\to\ket{1}$ 与 $\ket{1}\to\ket{2}$ 的
+跃迁频率相差 $\abs{\alpha}\approx300$ MHz，而一个 $10$ ns 门脉冲的带宽约 $100$ MHz
+（远小于 $\abs{\alpha}$），于是脉冲可以精确选中 $0$--$1$ 跃迁而不激发到 $\ket{2}$。
+把结与电容并联构成的比特就是\textbf{Transmon}（传输子）：对电荷噪声最不敏感的超导比特
+变体，是 IBM、Google 等超导路线的绝对主力。图 \cref{fig:ch12-transmon} 给出超导芯片的
+简化结构示意。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95, every node/.style={font=\small}]
+  % 芯片基底
+  \draw[fill=qbg,draw=qblue,thick,rounded corners=0.2cm] (-5.6,-2.4) rectangle (5.6,2.4);
+  \node[below right,text=qgray] at (-5.6,2.4) {芯片基底（硅/蓝宝石）};
+  % 三个 transmon 比特（十字形 = 结 + 电容极板）
+  \foreach \x in {-3,0,3} {
+    \draw[fill=white,draw=qdeep,thick] (\x,0.9) -- (\x+0.7,1.6) -- (\x+1.2,0.9)
+      -- (\x+0.7,0.2) -- cycle;
+    \draw[qorange,ultra thick] (\x+0.7,0.9) -- (\x+0.7,1.3);
+    \node[below] at (\x+0.7,0.05) {Transmon 比特};
+  }
+  % 读出谐振腔（蜿蜒线）
+  \draw[qgreen,thick,rounded corners=1.5pt]
+    (-5.0,-1.5) -- (-3.6,-1.5) -- (-3.6,-1.1) -- (-2.6,-1.1) -- (-2.6,-1.5) -- (-1.2,-1.5);
+  \node[below right,text=qgreen] at (-5.0,-1.55) {读出谐振腔};
+  % 耦合器
+  \draw[qblue,thick] (-2.0,0.5) -- (-1.6,0.5) node[right,text=qblue] {可调耦合器};
+  \draw[qblue,thick] (1.3,0.9) -- (2.6,0.9);
+  % 微波控制线
+  \draw[->,qgray,thick,dashed] (-4.5,2.6) -- (-3,1.7)
+    node[midway,above,text=qgray] {微波驱动线};
+  % 低温标注
+  \node[right,text=qdeep] at (5.6,2.0) {工作温度 $\sim10$ mK};
+\end{tikzpicture}
+\caption{超导量子芯片的简化示意图：每个 Transmon 比特由“十字”（约瑟夫森结 + 电容
+极板）表示，旁边是读出谐振腔与可调耦合器，微波脉冲沿控制线驱动比特。整块芯片工作在
+稀释制冷机的 $\sim10$ mK 温区。}
+\label{fig:ch12-transmon}
+\end{figure}
+
+\subsection{离子阱量子比特}
+
+\textbf{物理直觉}。带电离子可以在\textbf{Paul 阱}中被囚禁：四个电极加上高频交变电压，
+形成随时间快速翻转的“马鞍形”电势。想象一颗弹珠放在马鞍顶上——静态时会滑落，但如果
+马鞍持续高速旋转，弹珠会被“动态稳定”在中心。Paul 阱正是用电场的快速旋转（射频驱动）
+实现三维囚禁，离子沿阱轴排成一串（离子链）。再用\textbf{激光冷却}（多普勒冷却）把离子
+的热运动冻住，使整串离子安静地待在阱中心。比特编码在离子的\textbf{两个内部电子能级}上
+（如基态的两个超精细能级），二者之间用激光或微波脉冲做门；两个离子的纠缠门借助离子的
+\textbf{集体振动模式}（“声子总线”）实现。离子阱的相干时间极长（秒级以上），门保真度
+为各平台最高，但门速度慢（微秒级）、扩展性受离子链长度限制。图 \cref{fig:ch12-iontrap}
+为结构示意。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.95, every node/.style={font=\small}]
+  % 四根电极（横截面），左右两对
+  \foreach \p in {0,6} {
+    \fill[qgray!40] (\p+0,1.5) circle (0.28);
+    \fill[qgray!40] (\p+0,-1.5) circle (0.28);
+    \fill[qgray!40] (\p+1.2,0.9) circle (0.28);
+    \fill[qgray!40] (\p+1.2,-0.9) circle (0.28);
+  }
+  \draw[qgray,thick] (0,1.5) -- (6,1.5);
+  \draw[qgray,thick] (0,-1.5) -- (6,-1.5);
+  \node[above right,text=qgray] at (0.3,1.5) {射频电极（Paul 阱）};
+  % 离子链
+  \foreach \x in {1.2,2.2,3.2,4.2,5.2} {
+    \fill[qblue] (\x,0) circle (0.16);
+  }
+  \node[below] at (3.2,-0.3) {被囚禁的离子链（每个离子 = 1 比特）};
+  % 激光
+  \draw[->,qorange,very thick] (-1.5,0.35) -- (1.6,0.2)
+    node[midway,above,text=qorange] {激光（冷却/操控/读出）};
+  \draw[->,qgreen,very thick] (-1.2,-0.55) -- (1.5,-0.3);
+  % 荧光收集
+  \draw[->,qdeep,thick] (3.2,-2.1) -- (3.2,-1.0) node[midway,right,text=qdeep] {荧光收集（测量）};
+\end{tikzpicture}
+\caption{离子阱示意图：四根射频电极组成 Paul 阱（图中画出一对沿阱轴延伸的电极与两端的
+横截面），离子排成一条链；激光完成冷却、门操作与荧光读出，荧光收集透镜用于单比特测量。}
+\label{fig:ch12-iontrap}
+\end{figure}
+
+\subsection{光子量子比特}
+
+光子比特用单光子的\textbf{偏振}（水平 $\ket{H}$/竖直 $\ket{V}$）或\textbf{路径}
+（走哪条路）编码。单比特门只需波片、分束器等\textbf{线性光学}元件，极其精确；光子几乎
+不与环境作用，退相干可以忽略，还能沿光纤飞行——天然适合通信。代价是：光子之间几乎
+不相互作用，双比特门只能用\textbf{测量诱导的非线性}（KLM 方案）概率性地实现，且光子
+会损耗。当前主流思路是把纠缠门融入\textbf{簇态（图态）}生成：先概率性制备大量纠缠的
+光子簇态，再通过\textbf{融合测量}把簇态拼接成大规模资源态，计算变成“对簇态做单比特
+测量”（测量基量子计算，见第 13 章）。中国的“九章”（玻色采样演示）与 Xanadu、
+PsiQuantum 等团队都走这条路。
+
+\subsection{其他平台一瞥}
+
+\textbf{中性原子}：用光镊阵列把单个原子排成可自由移动的二维点阵，比特编码在原子内部
+能级，双比特门靠\textbf{Rydberg 态}（主量子数很大的激发态）的强相互作用实现；原子可
+移动重排，扩展性好（已演示 $1000+$ 原子）。\textbf{自旋量子比特}：半导体量子点中的
+单个电子自旋，与经典芯片工艺兼容，门速度快，但相干时间与扩展性仍在追赶。\textbf{NV
+色心}：金刚石中的氮-空位缺陷，室温即可工作、可用激光初始化与读出，适合做单比特传感
+与小型节点。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{主流实现平台对比（数据为 2020--2024 年公开文献的典型范围）}
+\label{tab:ch12-platforms}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.4cm}
+>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.1cm}
+>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{2.9cm}
+>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+平台 & 比特类型 & 相干时间 & 门速度 & 优势 & 劣势 \\
+\midrule
+超导 & Transmon 电路能级 & $10^{2}\sim10^{3}\,\mu$s & $10\sim100$ ns & 工艺成熟、门快、
+可集成 & 相干时间短、需极低温 \\
+离子阱 & 离子电子能级 & $0.1\sim100$ s & $1\sim100\,\mu$s & 相干长、保真度最高 & 门慢、
+扩展难 \\
+光子 & 偏振/路径 & 几乎不退相干 & ps 量级 & 室温、可飞行、低噪声 & 双比特门概率性、
+易损耗 \\
+中性原子 & 原子内部能级 & 秒级 & $\mu$s 量级 & 可重排、规模大 & 门保真度仍需提高 \\
+自旋 & 电子/核自旋 & $\mu$s$\sim$s & ns 量级 & 与半导体工艺兼容 & 规模小、异质性 \\
+NV 色心 & 电子自旋 & ms$\sim$s & ns 量级 & 室温工作、光学接口 & 纠缠与扩展困难 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qexample}{谐振子为什么不能直接当比特：非谐性计算}
+设某 Transmon 的 $\omega_{01}/2\pi=5.0$ GHz、非谐性 $\alpha/2\pi=-300$ MHz。
+(1) 由 \cref{eq:ch12-anharm} 求 $\ket{1}\to\ket{2}$ 的跃迁频率；(2) 若一个 $10$ ns 的
+门脉冲带宽约 $100$ MHz，说明它为什么不会把比特激发到 $\ket{2}$；(3) 若把约瑟夫森结
+换成普通电感（谐振子，$\alpha=0$），情况如何？
+\sikao{能级差 $E_{1}-E_{0}$ 与 $E_{2}-E_{1}$ 分别代入 \cref{eq:ch12-anharm}；脉冲能否
+激发某跃迁，看跃迁频率是否落在脉冲带宽之内。}
+\jiexi
+(1) 由 \cref{eq:ch12-anharm}：
+\[
+E_{1}-E_{0}=\hbar\omega_{01},\qquad
+E_{2}-E_{1}=\hbar\omega_{01}-\hbar\abs{\alpha},
+\]
+故 $\omega_{12}/2\pi=\omega_{01}/2\pi-\abs{\alpha}/2\pi=5.0-0.3=4.7$ GHz。
+(2) $10$ ns 脉冲的带宽 $\Delta f\approx1/(10\ \text{ns})=100$ MHz。驱动频率
+$5.0$ GHz 与 $\omega_{12}$ 相距 $300$ MHz，是带宽的 $3$ 倍，落在脉冲频谱的尾部之外，
+所以脉冲几乎不激发 $1\to2$ 跃迁，比特被安全地限制在二能级子空间内。
+(3) 谐振子 $\alpha=0$，则 $\omega_{12}=\omega_{01}$：驱动 $0\to1$ 的脉冲同样驱动
+$1\to2$、$2\to3\cdots$，信息沿能级阶梯“泄露”，系统不再是可靠的二能级比特。这就是
+约瑟夫森结的非线性电感不可替代的原因。
+\pingzhu{非谐性通常给成负数（$\alpha/2\pi\approx-300$ MHz，即 $\omega_{12}$ 低于
+$\omega_{01}$），负号只表示能级“压紧”的方向，起作用的是 $\abs{\alpha}$ 与脉冲带宽的
+比值。}
+\end{qexample}
+
+\section{退相干与噪声}\label{sec:decoherence}
+
+\subsection{\texorpdfstring{$T_{1}$ 与 $T_{2}$}{T1 与 T2}：两种“坏掉”的方式}
+
+量子比特与环境的耦合造成两类可区分的衰减，实验上分别用两个时间常数刻画：
+
+\begin{itemize}
+  \item \textbf{能量弛豫时间 $T_{1}$}：激发态 $\ket{1}$ 自发把能量交给环境、衰变到基态
+  $\ket{0}$（如超导比特放出光子、离子自发辐射）。若 $t=0$ 时比特在 $\ket{1}$，则
+  \begin{equation}
+  P_{1}(t)=\e^{-t/T_{1}},
+  \label{eq:ch12-t1}
+  \end{equation}
+  即 $t=T_{1}$ 时仍有 $1/\e\approx36.8\%$ 的概率停留在 $\ket{1}$。来源直觉：环境中的
+  电磁涨落、材料缺陷（二能级杂质 TLS）、准粒子等。
+  \item \textbf{相位相干时间 $T_{2}$}：即使能量不衰减，叠加态的相对相位也会被环境随机
+  搅动（\textbf{退相位}），密度矩阵的非对角元按 $\e^{-t/T_{2}}$ 衰减。来源直觉：环境的
+  随机涨落（电荷噪声、磁通噪声、激光频率抖动）使能级差随机漂移，相位随之随机漂移。
+  能量弛豫必然伴随相位损失，故有关系
+  \[
+  \frac{1}{T_{2}}=\frac{1}{2T_{1}}+\frac{1}{T_{\varphi}},
+  \]
+  其中 $T_{\varphi}$ 是\textbf{纯退相位时间}；理想极限 $T_{2}\le2T_{1}$。
+\end{itemize}
+
+超导比特典型值 $T_{1}\sim100$ $\mu$s、$T_{2}\sim50\sim300$ $\mu$s；离子阱可达秒级以上；
+光子则几乎不与环境作用（$T_{1},T_{2}$ 近似无限，问题变成\textbf{损耗}）。
+
+\subsection{退相干对算法的影响：深度受限}
+
+第 11 章开头的估算在这里有了物理基础：每个门的错误率 $\varepsilon$ 与 $T_{1},T_{2}$ 及
+门时间 $t_{g}$ 有关（粗略地 $\varepsilon\sim t_{g}/T_{2}$ 量级），电路深度 $n$ 越大，
+累计错误越多，成功概率 $(1-\varepsilon)^{n}\approx\e^{-n\varepsilon}$ 越低。当
+$n\gtrsim1/\varepsilon$ 时算法输出基本被噪声淹没。因此现有硬件的核心限制可以浓缩为一句
+话：\emph{电路深度受限}。要在浅电路里挤下有用算法，工程上采用电路优化、误差缓解（测量
+后处理压低噪声）、以及第 11 章的纠错编码三条路线，长远的出路是容错量子计算。
+
+\subsection{相位阻尼信道：一个可手算的噪声模型}
+
+第 10 章介绍了量子信道（密度矩阵到密度矩阵的映射）的语言，这里用它描述退相位的离散
+版本。\textbf{相位阻尼（退相位）信道}以概率 $p$ 施加 $\Z$ 错误、以概率 $1-p$ 不作用：
+\begin{equation}
+\rho\;\longmapsto\;\rho'=(1-p)\,\rho+p\,\Z\rho\Z .
+\label{eq:ch12-deph}
+\end{equation}
+物理含义：$\Z$ 不改变 $\ket{0},\ket{1}$ 的占据概率，只翻转相对相位——正是退相位的
+“最小模型”。若初态为叠加态 $\rho=\op{+}{+}$，利用 $\Z\ket{+}=\ket{-}$：
+\begin{equation}
+\rho'=(1-p)\op{+}{+}+p\op{-}{-}.
+\label{eq:ch12-dephplus}
+\end{equation}
+写成矩阵（在 $\{\ket{0},\ket{1}\}$ 基下）：
+\[
+\op{+}{+}=\frac12\pmat{1&1\\1&1},\qquad
+\op{-}{-}=\frac12\pmat{1&-1\\-1&1},
+\;\Longrightarrow\;
+\rho'=\frac12\pmat{1&1-2p\\1-2p&1}.
+\]
+对角元（概率）不变，非对角元（相干性）被因子 $1-2p$ 压缩：$p$ 越大，叠加态越接近
+“$+$ 与 $-$ 各半”的混合态 $\tfrac12 I$。若信道连续作用 $n$ 次，非对角元变为
+$(1-2p)^{n}\approx\e^{-2np}$——指数衰减，与 $\e^{-t/T_{2}}$ 的形式完全对应（把
+$2np$ 识别为 $t/T_{2}$ 即可），这就是 $T_{2}$ 的微观来源之一。
+
+\begin{qexample}{$T_{1}$ 衰减与电路成功概率的计算}
+(1) 某超导比特 $T_{1}=100$ $\mu$s。制备到 $\ket{1}$ 后分别等待 $100$ $\mu$s 与
+$300$ $\mu$s 再测量，求测得 $\ket{1}$ 的概率。(2) 某电路含 $1000$ 个门，每个门的错误率
+$\varepsilon=10^{-3}$ 且相互独立，求电路输出正确的概率；若要求成功概率 $>90\%$，门数
+最多能有多少？
+\sikao{(1) 直接代入 \cref{eq:ch12-t1}；(2) 用 $(1-\varepsilon)^{n}\approx\e^{-n
+\varepsilon}$，第二个问题解不等式并取对数。}
+\jiexi
+(1) $t=100$ $\mu$s：$P_{1}=\e^{-100/100}=\e^{-1}\approx0.368$；$t=300$ $\mu$s：
+$P_{1}=\e^{-3}\approx0.0498$。等待三个 $T_{1}$ 后，比特几乎必然已衰变到 $\ket{0}$。
+(2) 全程无错概率
+\[
+P_{\text{成功}}=(1-10^{-3})^{1000}\approx\e^{-1}\approx0.368.
+\]
+要求 $P_{\text{成功}}>0.9$：$\e^{-n\varepsilon}>0.9\Rightarrow n\varepsilon<-\ln0.9
+\approx0.105$，故
+\[
+n<\frac{0.105}{10^{-3}}=105,
+\]
+最多约 $100$ 个门。对比之下，Shor 算法分解大整数需要数亿个门——没有纠错（第 11 章），
+“深度受限”的硬墙无法逾越。
+\pingzhu{指数近似 $(1-\varepsilon)^{n}\approx\e^{-n\varepsilon}$ 在 $\varepsilon\ll1$、
+$n\varepsilon$ 不太大时非常准：这里精确值 $(0.999)^{1000}=0.3677$，与 $\e^{-1}=0.3679$
+几乎相同。工程估算中可以直接使用。}
+\end{qexample}
+
+\begin{qexample}{相位阻尼信道的作用计算}
+对 \cref{eq:ch12-dephplus} 的情形：(1) 计算 $\rho'$ 在 $\{\ket{0},\ket{1}\}$ 基下的
+矩阵；(2) 求 $\avg{\X}=\Tr(\X\rho')$；(3) 若 $p=0.01$，信道作用 $100$ 次后相干性衰减
+为多少？
+\sikao{矩阵按 $\op{+}{+},\op{-}{-}$ 的表达式直接相加；(2) 用迹公式
+$\Tr(AB)$ 逐元素算，或利用 $\X\ket{\pm}=\pm\ket{\pm}$ 在 $\ket{\pm}$ 基下对角化。}
+\jiexi
+(1)
+\begin{align}
+\rho'&=\frac{1-p}{2}\pmat{1&1\\1&1}+\frac{p}{2}\pmat{1&-1\\-1&1}\notag\\
+&=\frac12\pmat{(1-p)+p&(1-p)-p\\(1-p)-p&(1-p)+p}\notag\\
+&=\frac12\pmat{1&1-2p\\1-2p&1}.
+\end{align}
+(2) 在 $\ket{\pm}$ 基下计算最简：$\X\ket{+}=\ket{+}$、$\X\ket{-}=-\ket{-}$，而 $\rho'$
+在该基下是对角阵 $\diag(1-p,\;p)$，故
+\[
+\avg{\X}=\Tr(\X\rho')=(1-p)(+1)+p(-1)=1-2p.
+\]
+初始 $\rho=\op{+}{+}$ 的 $\avg{\X}=1$；信道作用一次后降为 $1-2p$，$p=0$ 时不变、
+$p=\tfrac12$ 时完全退相干（$\rho'=\tfrac12I$，$\avg{\X}=0$）。
+(3) 作用 $100$ 次：$\avg{\X}=(1-2p)^{100}=(0.98)^{100}\approx\e^{-2}\approx0.135$，
+相干性只剩约 $13.5\%$。这正对应连续图像中的 $\e^{-t/T_{2}}$：若每步耗时 $t_{g}$，
+则由 $2np=t/T_{2}$ 得 $p=t_{g}/(2T_{2})$，噪声参数与硬件指标直接挂钩。
+\pingzhu{本例展示了第 10 章密度矩阵工具的实际用法：信道作用一次 = 矩阵凸组合一次，
+可观测量期望 = 迹一次。整个第 10 章的“算矩阵”功夫，在硬件噪声分析中天天要用。}
+\end{qexample}
+
+\section{量子比特度量}\label{sec:metrics}
+
+\subsection{门保真度}
+
+理想门是幺正算符 $U$，实际硬件实现的是某个信道 $\Lambda$（含噪声）。\textbf{平均门
+保真度}定义为对\emph{所有输入态}平均后的状态保真度：
+\begin{equation}
+F(\Lambda,U)=\int \dd\psi\;\braket{\psi}{U^{\dagger}\Lambda(\op{\psi}{\psi})U}{\psi},
+\label{eq:ch12-fid}
+\end{equation}
+范围 $0\le F\le1$，$F=1$ 表示门完美。工程上常报\textbf{错误率}
+$\varepsilon=1-F$：$F=99.9\%$ 即每做一次门平均有 $10^{-3}$ 的概率出错。本章开头的所有
+估算都以 $\varepsilon$ 为输入，可见它是硬件的“第一指标”。
+
+\subsection{随机基准测试（RB）}
+
+如何\emph{测量} $F$？直接对每个输入态做量子层析太昂贵，且会被“制备与测量错误
+（SPAM）”污染。随机基准测试的思路是：随机抽取一串 $\X,\Y,\Z$ 型 Clifford 门
+$C_{m}\cdots C_{2}C_{1}$，再补一个逆门 $(C_{m}\cdots C_{1})^{-1}$ 使整体回到恒等；若
+所有门都完美，末态必回到初态，测得生存概率 $P(m)=1$。噪声使 $P(m)$ 随 $m$ 指数衰减：
+\[
+P(m)=A\,p^{m}+B,\qquad (m=1,2,\dots)
+\]
+拟合出斜率 $p$，则每 Clifford 的平均错误率
+\begin{equation}
+r_{\text{Clifford}}=\frac{d-1}{d}\,(1-p)=\frac{1-p}{2}\quad(d=2),
+\label{eq:ch12-rb}
+\end{equation}
+再按平均每个 Clifford 含多少个门换算成单门错误率。RB 对 SPAM 不敏感（衰减率只由门错误
+决定），是各平台通用的“标准尺”。
+
+\subsection{量子体积（QV）}
+
+保真度再高，若比特间连通性差、编译开销大，整机能力仍不行。IBM 提出的\textbf{量子体积}
+用一个数字综合衡量整机：在 $d$ 个比特上随机生成\textbf{方形电路}（深度 $d$，每层随机
+配对的 $\mathrm{SU}(4)$ 双比特门），运行后统计\textbf{重输出}（heavy output）概率——
+若输出分布中大概率结果之和超过 $2/3$，则该 $d\times d$ 测试通过。量子体积定义为
+\begin{equation}
+V_{Q}=2^{d},\qquad d=\text{能够通过测试的最大宽度/深度}.
+\label{eq:ch12-qv}
+\end{equation}
+含义：$V_{Q}=2^{d}$ 表示“$d$ 个比特、$d$ 层随机双比特门”都能可靠执行的规模。IBM 在
+2023--2024 年报告 $V_{Q}=1024$（$d=10$）；离子阱厂商常用“算法比特数（AQ）”等类似
+指标。QV 同时惩罚比特数不足、保真度低、连通性差、编译开销大，是比单纯比特数诚实得多
+的度量。
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{典型平台指标的大致范围（2020--2024 年公开文献，不同实验室差异很大）}
+\label{tab:ch12-metrics}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.4cm}
+>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{2.2cm}
+>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.6cm}
+>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+平台 & $T_{1}$ & $T_{2}$ & 单比特门错误率 & 双比特门保真度 & 集成规模 \\
+\midrule
+超导 & $100\sim500$ $\mu$s & $50\sim300$ $\mu$s & $10^{-4}\sim10^{-3}$
+& $99.4\%\sim99.9\%$ & $100\sim1000+$ \\
+离子阱 & 秒$\sim$小时 & $0.1\sim100$ s & $10^{-5}\sim10^{-4}$
+& $99.5\%\sim99.9\%+$ & $10\sim50$ \\
+光子 & 近乎无限（损耗主导） & 近乎无限 & $\sim10^{-3}$（光学元件）
+& $95\%\sim99\%$（融合门） & 数百模式 \\
+中性原子 & 秒级 & 秒级 & $10^{-4}\sim10^{-3}$
+& $99\%\sim99.8\%$ & $100\sim1000+$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qnotice}{指标要“成套”看}
+单看任何一个指标都会误判：离子阱保真度冠绝群雄，但门慢、扩展难；超导门快，但相干
+时间短；光子相干性无敌，但双比特门是概率性的。工程上常说“没有最好的平台，只有最
+适合任务的平台”，\cref{tab:ch12-platforms} 与 \cref{tab:ch12-metrics} 要对照着读。
+\end{qnotice}
+
+\section{量子计算机体系结构}\label{sec:arch}
+
+\subsection{控制栈分层}
+
+一台完整的量子计算机是\textbf{五层结构}的堆栈（\cref{fig:ch12-stack}），各层只与相邻层
+“对话”，这正是 \cref{sec:divincenzo} 抽象思维的工程化：
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  layer/.style={draw=qblue,fill=qbg,rounded corners,align=center,
+    minimum width=9.5cm,minimum height=0.9cm,font=\small},
+  arrow/.style={-{Stealth[length=2mm]},thick,qdeep}]
+  \node[layer] (app) {应用层：量子算法与应用程序（Shor、Grover、模拟、优化）};
+  \node[layer,below=0.35cm of app] (comp) {编译层：电路转译、优化、拓扑映射与调度（Qiskit、TKET 等）};
+  \node[layer,below=0.35cm of comp] (ec) {纠错层：逻辑比特、症状提取与译码（表面码等）};
+  \node[layer,below=0.35cm of ec] (ctrl) {控制层：波形生成、脉冲校准、实时反馈（AWG、低温电子学）};
+  \node[layer,below=0.35cm of ctrl] (phys) {物理层：量子芯片、稀释制冷机、磁场/激光/真空系统};
+  \draw[arrow] (app.south) -- (comp.north);
+  \draw[arrow] (comp.south) -- (ec.north);
+  \draw[arrow] (ec.south) -- (ctrl.north);
+  \draw[arrow] (ctrl.south) -- (phys.north);
+  \node[right=0.3cm of app,text=qgray,font=\small,align=left]
+    {高：抽象\\低：物理};
+\end{tikzpicture}
+\caption{量子计算机控制栈：上层处理“逻辑问题”（算法、电路），下层处理“物理问题”
+（脉冲、芯片）。纠错层夹在中间，把有噪声的物理比特翻译成可靠的逻辑比特。}
+\label{fig:ch12-stack}
+\end{figure}
+
+\subsection{编译器：算法与硬件之间的翻译官}
+
+编译层完成三件关键工作：(1) \textbf{门分解}——把电路中的任意门翻译成硬件原生门集
+（如超导平台的 $\mathrm{U3}$、$\mathrm{ECR}$ 门）；(2) \textbf{电路优化}——合并、消除
+冗余门以压缩深度（深度越浅，累计噪声越小，\cref{sec:decoherence}）；(3) \textbf{拓扑
+映射}——硬件比特间的连接是稀疏图（近邻耦合），逻辑电路里的非近邻 $\CNOT$ 必须通过插入
+$\mathrm{SWAP}$ 门“搬”到相邻位置，搬得是否聪明直接决定电路深度。一个具体的例子：
+IBM 芯片上两个相距很远的比特之间的 $\CNOT$，编译后可能变成一串 $\mathrm{SWAP}$ 加
+$\CNOT$，门数膨胀数倍。
+
+\subsection{云平台使用流程}
+
+今天的量子计算机以\textbf{云服务}形态存在（IBM Quantum、IonQ、Rigetti、QuEra、亚马逊
+Braket，以及我国的“本源悟空”等）。典型流程为：
+
+\begin{enumerate}
+  \item \textbf{编写电路}：用 Qiskit 等框架描述量子电路（比特、门、测量）；
+  \item \textbf{编译（transpile）}：平台自动完成门分解、优化与拓扑映射；
+  \item \textbf{提交任务}：进入队列，由调度器分配到空闲芯片；
+  \item \textbf{执行}：控制层把电路翻译成微波/激光脉冲序列，物理层执行，测量结果回传；
+  \item \textbf{后处理}：用户对测量统计做误差缓解与经典后处理，得到结果分布。
+\end{enumerate}
+
+用户全程面对的是“电路 $\to$ 结果分布”的抽象接口，与使用经典云服务器并无二致——这正是
+DiVincenzo 抽象层思维在产业界的落地形态。
+
+\begin{qsummary}
+\begin{itemize}
+  \item DiVincenzo 判据：可扩展比特、可初始化、长相干、通用门集、单比特测量五条，
+  外加“静止—飞行比特转换”与“飞行比特忠实传输”两条通信判据。
+  \item 超导 Transmon：约瑟夫森结的非线性电感把谐振子的等间距能级改造成非谐振子谱，
+  非谐性 $\abs{\alpha}\approx300$ MHz 保证脉冲不泄露到高能级；离子阱用 Paul 阱加激光
+  冷却囚禁离子链，比特在电子能级，保真度最高但门慢；光子比特退相干可忽略、天然可飞行，
+  但双比特门概率性；中性原子、自旋、NV 色心各有擅长。
+  \item $T_{1}$ 描述能量弛豫（$P_{1}=\e^{-t/T_{1}}$），$T_{2}$ 描述相位相干
+  （非对角元 $\e^{-t/T_{2}}$）；错误随电路深度累计，成功概率
+  $(1-\varepsilon)^{n}\approx\e^{-n\varepsilon}$，硬件“深度受限”。
+  \item 相位阻尼信道 $\rho\to(1-p)\rho+p\Z\rho\Z$ 是退相位的最小模型：对 $\op{+}{+}$
+  作用后非对角元按 $1-2p$ 衰减，重复作用给出指数衰减，对应 $T_{2}$。
+  \item 度量指标：平均门保真度 $F$（错误率 $\varepsilon=1-F$）、随机基准测试
+  （Clifford 序列生存概率指数拟合）、量子体积 $V_{Q}=2^{d}$（方形电路重输出测试）。
+  \item 体系结构：应用—编译—纠错—控制—物理五层栈；编译器负责门分解、优化与拓扑映射；
+  云平台以“电路进、分布出”的抽象接口服务用户。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\paragraph*{基础题}
+\item 某比特 $T_{1}=150$ $\mu$s，制备到 $\ket{1}$ 后等待 $150$ $\mu$s 与 $450$ $\mu$s
+再测量，分别求测得 $\ket{1}$ 的概率。
+\item 电路含 $800$ 个门、每门错误率 $\varepsilon=10^{-3}$，估算输出正确的概率；若错误
+率提高到 $10^{-2}$，同样的电路成功概率约为多少？
+\item 对初态 $\rho=\op{+}{+}$ 作用相位阻尼信道（参数 $p$），求 $\rho'$ 的矩阵与
+$\avg{\X}$、$\avg{\Z}$，并说明对角元与相干性的变化。
+\item 用 \cref{eq:ch12-anharm} 计算 $E_{2}-E_{1}$ 与 $E_{1}-E_{0}$ 之差，解释
+“非谐性”的物理含义；若 $\alpha=0$，为什么系统不能当比特？
+\paragraph*{进阶题}
+\item DiVincenzo 判据共 $5+2$ 条。对光子平台逐条分析：哪一条最容易满足、哪一条最难，
+为什么？（提示：考虑光子间的相互作用与损耗。）
+\item 随机基准测试中测得生存概率 $P(m)=0.5\times0.99^{m}+0.5$。求每个 Clifford 的
+平均错误率（用 \cref{eq:ch12-rb}），并说明常数 $A,B$ 为什么不影响误差估计。
+\item 某处理器量子体积 $V_{Q}=512$。解释 $d=9$ 与“$9\times9$ 方形电路重输出概率
+$>2/3$”的含义；若希望 $V_{Q}=1024$，对硬件提出什么要求？
+\item 解释编译器的“拓扑映射”为何会引入额外 $\mathrm{SWAP}$ 门，并结合
+$\e^{-n\varepsilon}$ 说明映射质量对电路成功率的影响。
+\paragraph*{挑战题}
+\item 证明：相位阻尼信道作用 $n$ 次后，$\op{+}{+}$ 的非对角元为 $(1-2p)^{n}/2$；
+当 $p\ll1$ 时近似为 $\e^{-2np}/2$。据此说明 $p=t_{g}/(2T_{2})$ 的由来（$t_{g}$ 为
+每步耗时）。
+\item （开放题）查阅资料，比较 2024 年超导与中性原子两个平台的最大集成规模与最高双
+比特门保真度，并用 \cref{tab:ch12-metrics} 的思路整理成一张自己的对比表。
+\item （思考题）量子体积为何用“方形电路”与“重输出”定义，而不用比特数或保真度？
+它惩罚了硬件的哪些短板？（提示：连通性、编译开销、串扰。）
+\end{enumerate}

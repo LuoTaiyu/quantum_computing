@@ -1,0 +1,637 @@
+% ======================================================================
+% 第 13 章 量子密码学：BB84 与密钥分发
+% ======================================================================
+% 本章局部设置：使 amsthm 的 proof 环境标题显示为中文“证明”
+\renewcommand{\proofname}{证明}
+\chapter{量子密码学：BB84 与密钥分发}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 复述加密、解密与密钥的基本概念，理解一次一密为什么是“完美保密”的；
+  \item 完整推导一次一密的完美保密性 $\Prb(m|c)=\Prb(m)$，并指出其密钥分发困难所在；
+  \item 画图说明 BB84 四个态的布洛赫球位置，以及两组基与比特编码的对应关系；
+  \item 逐步复述 BB84 协议流程，证明无窃听时双方密钥一致，并推导拦截-重发窃听
+  引入 $25\%$ 误码率的全过程；
+  \item 用抽样误码率解释“检测窃听”的统计学思想，概述信息调和与隐私放大；
+  \item 说出 E91 协议与 CHSH 不等式的联系，以及它与 BB84 的关系。
+\end{itemize}
+\end{goals}
+
+前面十二章我们一直在问：量子力学能让\textbf{计算}变得多快？本章换一个角度，问另一个
+同样古老的问题：量子力学能让\textbf{通信}变得多安全？密码学的核心场景是：Alice 要把
+消息秘密地传给 Bob，而窃听者 Eve 可以截获他们之间传递的一切信号。经典密码学的回答是
+“让 Eve 算不出来”，而量子密码学的回答更彻底——\emph{让 Eve 一动手就会被发现}。本章
+只需要第 3 章的测量规则（Born 规则）与第 4 章的纠缠知识，没有新的数学工具。
+
+\section{经典密码背景：从一次一密到密钥分发}\label{sec:ch13-classic}
+
+\subsection{加密、解密与密钥}
+
+密码学要解决的问题可以形式化为：Alice 拥有\textbf{明文}（plaintext）$m$，希望把它变成
+\textbf{密文}（ciphertext）$c$ 通过不安全的信道发给 Bob，使得窃听者 Eve 即使完整地读到
+$c$ 也无法得知 $m$。Alice 用一个\textbf{加密函数} $E_k$ 把 $m$ 变成 $c=E_k(m)$，Bob 用
+\textbf{解密函数} $D_k$ 把 $c$ 变回 $m=D_k(c)$。二者共同依赖一个双方事先秘密共享的
+\textbf{密钥}（key）$k$。
+
+\begin{definition}[Kerckhoffs 原则]
+一个密码体制的安全性应当\textbf{完全依赖密钥的保密}，而不能依赖加密算法本身的保密。
+换句话说：算法 $E_k,D_k$ 可以完全公开，Eve 唯一不知道的是密钥 $k$。
+\end{definition}
+
+Kerckhoffs 原则是密码学的基本设计信条：算法公开后可以被全世界数学家反复检验，远比
+“藏起来”可靠。于是问题归结为一件核心大事——\emph{如何让 Alice 和 Bob 秘密地共享密钥
+$k$}。这就是\textbf{密钥分发}（key distribution）问题，也是本章量子协议要解决的问题。
+在讨论它之前，我们先看一个“教科书级”的经典方案：一次一密。
+
+\subsection{一次一密与完美保密}
+
+把所有消息都编码成二进制串。设明文与密钥都是 $n$ 比特：$m,k\in\{0,1\}^n$，密文定义为
+逐比特异或：
+\begin{equation}
+c=m\oplus k,\qquad\text{即}\quad c_i=m_i\oplus k_i\ (i=1,\dots,n).
+\label{eq:ch13-otp}
+\end{equation}
+回忆高中信息学里的异或运算：$0\oplus0=0,\ 0\oplus1=1,\ 1\oplus0=1,\ 1\oplus1=0$；它满足
+结合律、交换律，且 $a\oplus b\oplus b=a$。因此 Bob 只需把密文再与密钥异或一次：
+$c\oplus k=(m\oplus k)\oplus k=m$，就恢复了明文。关键在于 $k$ 如何选择：\textbf{一次一密}
+（one-time pad，OTP）要求密钥是\emph{均匀随机}的，与明文等长，并且\emph{每把密钥只用
+一次}。
+
+为什么这样选密钥能保证安全？我们需要一个严格的定义。
+
+\begin{definition}[完美保密]\label{def:ch13-perfect}
+若对一切明文 $m$ 与一切密文 $c$，都有
+\[
+\Prb(m\,|\,c)=\Prb(m),
+\]
+则称该密码体制具有\textbf{完美保密性}：观察到密文 $c$ 前后，Eve 对明文 $m$ 的信念完全
+不变——密文\textbf{没有泄露任何明文信息}。
+\end{definition}
+
+\begin{theorem}[一次一密的完美保密性]\label{thm:ch13-otp}
+设明文 $m\in\{0,1\}^n$ 服从任意先验分布 $\Prb(m)$，密钥 $k$ 在 $\{0,1\}^n$ 上均匀随机
+且与 $m$ 独立，密文按 \cref{eq:ch13-otp} 生成。则对一切 $m,c$，
+\[
+\Prb(m\,|\,c)=\Prb(m).
+\]
+\end{theorem}
+
+\begin{proof}
+由条件概率（贝叶斯公式），
+\[
+\Prb(m\,|\,c)=\frac{\Prb(c\,|\,m)\,\Prb(m)}{\Prb(c)}.
+\]
+分两步算。第一步，固定明文 $m$：密文 $c=m\oplus k$ 由密钥唯一决定，故
+\[
+\Prb(c\,|\,m)=\Prb(k=m\oplus c)=\frac{1}{2^n},
+\]
+因为密钥在 $2^n$ 个取值上均匀分布。第二步，用全概率公式计算密文的边际分布：
+\[
+\Prb(c)=\sum_{m'}\Prb(c\,|\,m')\Prb(m')
+=\sum_{m'}\frac{1}{2^n}\Prb(m')=\frac{1}{2^n}\sum_{m'}\Prb(m')=\frac{1}{2^n}.
+\]
+注意这里用到了 $\sum_{m'}\Prb(m')=1$——所有可能的明文概率之和为 $1$。代入得
+\[
+\Prb(m\,|\,c)=\frac{(1/2^n)\,\Prb(m)}{1/2^n}=\Prb(m).
+\]
+Eve 无论截获什么密文，对明文的判断都与截获前完全一样。\qedhere
+\end{proof}
+
+这个证明的要点值得反复品味：\emph{均匀随机的密钥像一块“白板”，把每一种明文都等可能地
+“抹”成了任意密文}——给定 $c$，对每个 $m'$ 都存在恰好一把密钥 $k=c\oplus m'$ 使
+$c=m'\oplus k$，而密钥是均匀的，于是所有明文“嫌疑均等”。顺便指出：密钥的长度与随机性
+是代价——Shannon 曾证明，任何完美保密的方案都必须满足“密钥的熵不小于明文的熵”，一次
+一密恰好用“密钥与明文一样长”把这个代价付满。
+
+\begin{qexample}{单比特一次一密的完美保密计算}
+设明文 $m\in\{0,1\}$ 的先验分布为 $\Prb(m=0)=1/3$、$\Prb(m=1)=2/3$，密钥 $k$ 均匀随机
+且与 $m$ 独立，密文 $c=m\oplus k$。分别计算观察到 $c=0$ 与 $c=1$ 后，明文为 $0$ 的概率，
+并与先验概率比较。
+\sikao{先把 $(m,k)$ 的联合分布列成表，再按“给定 $c$ 的行求和”做条件概率即可。}
+\jiexi $(m,k)$ 共四种组合，每种的概率为 $\Prb(m,k)=\Prb(m)\Prb(k)=\Prb(m)\cdot\frac12$：
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$(m,k)$ & $c=m\oplus k$ & $\Prb(m,k)$ \\
+\midrule
+$(0,0)$ & $0$ & $\tfrac13\cdot\tfrac12=\tfrac16$ \\
+$(0,1)$ & $1$ & $\tfrac13\cdot\tfrac12=\tfrac16$ \\
+$(1,0)$ & $1$ & $\tfrac23\cdot\tfrac12=\tfrac13$ \\
+$(1,1)$ & $0$ & $\tfrac23\cdot\tfrac12=\tfrac13$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+于是 $\Prb(c=0)=\tfrac16+\tfrac13=\tfrac12$，$\Prb(c=1)=\tfrac16+\tfrac13=\tfrac12$。
+观察到 $c=0$ 时：
+\[
+\Prb(m=0\,|\,c=0)=\frac{\Prb(m=0,c=0)}{\Prb(c=0)}
+=\frac{1/6}{1/2}=\frac13=\Prb(m=0),
+\]
+观察到 $c=1$ 时同理 $\Prb(m=0\,|\,c=1)=\frac{1/6}{1/2}=\frac13$。两种情况下后验概率都与
+先验概率 $1/3$ 相同，Eve 一无所获。
+\pingzhu{注意本例明文分布是“偏心的”（$0$ 与 $1$ 不等概），完美保密依然成立——这正是
+\cref{thm:ch13-otp} 的要点：安全性与明文服从什么分布无关。}
+\end{qexample}
+
+\subsection{问题出在密钥分发}\label{sec:ch13-keydist}
+
+一次一密在数学上是完美的，但工程上有一个致命前提：\emph{Alice 和 Bob 必须事先秘密共享
+一把与消息等长的随机密钥，且永不复用}。密钥怎么送过去？走经典信道（电话、光纤、无线电）
+都会被 Eve \textbf{被动窃听}——经典信号被截获复制后不会留下任何痕迹，Alice 和 Bob 根本
+无从察觉。把密钥用快递送，成本高昂且难以规模化。这就是\textbf{密钥分发难题}：经典物理
+世界里，没有一条信道能保证“秘密”本身不被偷走。
+
+现代互联网绕开了这个难题，代价是放弃完美保密：\textbf{RSA 公钥密码}把安全性建立在
+“大整数分解在经典计算机上困难”这一数学假设之上——任何人都能用公钥加密，只有持有私钥
+的人能解密。但第 8 章告诉我们：Shor 算法能在多项式时间内分解大整数，直接摧毁 RSA 所
+依赖的困难性假设；一台足够大规模、足够容错的量子计算机问世之日，就是 RSA 失效之时。
+
+\begin{qnotice}{经典加密与量子密钥分发的分工}
+量子密钥分发（QKD）并不取代加密本身，而是解决“密钥从哪里来”的问题：用物理原理生成并
+分发密钥，之后仍可用密钥做加密（例如与一次一密结合）。二者是合作关系，而非竞争关系。
+\end{qnotice}
+
+量子力学给出了第三条路。它的出发点只有一句话：\emph{对量子态的测量会不可避免地扰动
+它}（第 3 章的测量公设）。Eve 要窃听，就必须测量飞行中的量子态；一旦测量，就会留下
+痕迹；痕迹表现为误码，Alice 和 Bob 抽样一比对就能发现。这正是下一节 BB84 协议的全部
+智慧所在。
+
+\section{BB84 协议：用四个量子态分发密钥}\label{sec:ch13-bb84}
+
+\subsection{两个基、四个态}
+
+BB84 协议（Bennett 与 Brassard 于 1984 年提出，名称即“BB 加 1984 年”）只用到单量子
+比特。它选用两组测量基，每组基里有“代表 0”和“代表 1”两个态：
+
+\begin{enumerate}
+  \item \textbf{$Z$ 基}（计算基）：$\ket{0}$ 编码比特 $0$，$\ket{1}$ 编码比特 $1$；
+  \item \textbf{$X$ 基}（对角基）：$\ket{+}=\tfrac{1}{\sqrt2}(\ket0+\ket1)$ 编码比特 $0$，
+  $\ket{-}=\tfrac{1}{\sqrt2}(\ket0-\ket1)$ 编码比特 $1$。
+\end{enumerate}
+
+编码对照如 \cref{tab:ch13-encoding}。
+
+\begin{table}[htbp]
+\centering
+\caption{BB84 的基与比特编码对照}
+\label{tab:ch13-encoding}
+\begin{tabular}{@{}ccc@{}}
+\toprule
+基 & 编码比特 $0$ 的态 & 编码比特 $1$ 的态 \\
+\midrule
+$Z$ 基 & $\ket{0}$ & $\ket{1}$ \\
+$X$ 基 & $\ket{+}=\tfrac{1}{\sqrt2}(\ket0+\ket1)$ & $\ket{-}=\tfrac{1}{\sqrt2}(\ket0-\ket1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+这四个态在布洛赫球上的位置如 \cref{fig:ch13-bloch}：$\ket0,\ket1$ 是 $z$ 轴的南北极，
+$\ket{+},\ket{-}$ 是赤道面上 $x$ 轴的正负两个端点。两组基彼此“错开”$45^{\circ}$，
+因此按第 3 章的 Born 规则，用 $Z$ 基去测 $X$ 基的态（或反过来），结果完全随机：
+例如 $\abs{\braket{0}{+}}^2=\abs{\braket{1}{+}}^2=\frac12$。这个“$45^{\circ}$”的几何
+关系，正是协议检测窃听的物理根源。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.15]
+  % 布洛赫球（x-z 平面投影）
+  \draw[fill=qbg] (0,0) circle (1.7);
+  \draw[dashed,qgray] (0,0) ellipse (1.7 and 0.55);
+  \draw[dashed,qgray] (-1.7,0) arc (180:360:1.7 and 0.55);
+  % 坐标轴
+  \draw[->,thick,qgray] (-1.85,0) -- (1.85,0) node[below right] {$x$};
+  \draw[->,thick,qgray] (0,-1.85) -- (0,1.85) node[above left] {$z$};
+  % 四个态
+  \fill[qdeep] (0,1.7) circle (2.6pt) node[above=2pt] {$\ket{0}$};
+  \fill[qdeep] (0,-1.7) circle (2.6pt) node[below=2pt] {$\ket{1}$};
+  \fill[qgreen] (1.7,0) circle (2.6pt) node[right=2pt] {$\ket{+}$};
+  \fill[qgreen] (-1.7,0) circle (2.6pt) node[left=2pt] {$\ket{-}$};
+  % 角度标注
+  \draw[thick,qorange] (0,0) -- (1.20,1.20);
+  \node[qorange] at (0.72,0.78) {\small $45^{\circ}$};
+\end{tikzpicture}
+\caption{BB84 四个态的布洛赫球位置（$x$--$z$ 平面投影）：$\ket0,\ket1$ 为 $Z$ 基的南北
+极，$\ket{+},\ket{-}$ 为 $X$ 基在赤道上的两个端点。两基夹角 $45^{\circ}$，互测时结果
+完全随机。}
+\label{fig:ch13-bloch}
+\end{figure}
+
+\subsection{协议流程}
+
+BB84 的完整流程如 \cref{fig:ch13-protocol} 所示，具体分六步：
+
+\begin{enumerate}
+  \item \textbf{Alice 制备}：随机生成 $n$ 个比特 $a_1,\dots,a_n$，并对每个比特独立随机
+  选择 $Z$ 基或 $X$ 基，制备对应量子态，经\textbf{量子信道}（如光纤或自由空间）逐个
+  发给 Bob。
+  \item \textbf{Bob 测量}：Bob 每收到一个量子比特，就独立随机选择 $Z$ 基或 $X$ 基测量，
+  记下测量结果 $b_i$（$Z$ 基测到 $\ket0$ 记 $0$、测到 $\ket1$ 记 $1$；$X$ 基测到
+  $\ket{+}$ 记 $0$、测到 $\ket{-}$ 记 $1$）。
+  \item \textbf{公开基比对}：传输全部结束后，Alice 和 Bob 通过\textbf{经典公共信道}
+  （电话、广播均可，Eve 随便听）公开各自的\textbf{基选择}——注意只公开“用的哪组基”，
+  \emph{绝不公开比特值}。
+  \item \textbf{筛选（sifting）}：双方删除基不一致的位置，只保留基相同的那些比特。若
+  无噪声无窃听，这些比特的值必然相同（下一小节证明）。$n$ 足够大时约保留 $n/2$ 个
+  比特，称为\textbf{筛选密钥}。
+  \item \textbf{抽样估计误码率}：从筛选密钥中随机抽取一小段（如 $m$ 个比特）公开比对。
+  若误码率低于阈值（扣除真实信道的噪声后仍很小），说明大概率没有窃听者，继续下一步；
+  否则说明信道被扰动，\textbf{丢弃整轮密钥}，换信道或择日再来。
+  \item \textbf{经典后处理}：对剩下的密钥做\textbf{信息调和}（纠错，使双方比特完全
+  一致）与\textbf{隐私放大}（压缩，把 Eve 可能窃得的信息稀释到可以忽略），得到最终
+  的安全密钥。
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=qblue,fill=qbg,rounded corners=2pt,align=center,
+    minimum width=1.9cm,minimum height=0.78cm,font=\small},
+  qarrow/.style={-{Stealth[length=2.2mm]},thick,qdeep},
+  carrow/.style={-{Stealth[length=2.2mm]},thick,dashed,qgray},
+  stepnum/.style={font=\small\bfseries,text=qgreen}]
+  % Alice 通道
+  \node[font=\small\bfseries,text=qblue,anchor=east] at (0.5,1.3) {Alice};
+  \node[box] (A1) at (1.75,1.3) {随机比特 $a_i$\\与随机基};
+  \node[box] (A2) at (4.0,1.3) {制备态并发送};
+  \node[box] (A3) at (6.25,1.3) {公开基选择};
+  \node[box] (A4) at (8.5,1.3) {保留同基比特\\（筛选）};
+  \node[box] (A5) at (10.75,1.3) {抽样比对\\误码率};
+  \node[box] (A6) at (13.0,1.3) {信息调和\\隐私放大};
+  % Bob 通道
+  \node[font=\small\bfseries,text=qblue,anchor=east] at (0.5,-1.3) {Bob};
+  \node[box] (B1) at (4.0,-1.3) {随机选基测量};
+  \node[box] (B2) at (6.25,-1.3) {公开基选择};
+  \node[box] (B3) at (8.5,-1.3) {保留同基比特\\（筛选）};
+  \node[box] (B4) at (10.75,-1.3) {公布抽样结果};
+  \node[box] (B5) at (13.0,-1.3) {信息调和\\隐私放大};
+  % Alice 内部顺序
+  \draw[qarrow] (A1) -- (A2); \draw[qarrow] (A2) -- (A3);
+  \draw[qarrow] (A3) -- (A4); \draw[qarrow] (A4) -- (A5); \draw[qarrow] (A5) -- (A6);
+  % Bob 内部顺序
+  \draw[qarrow] (B1) -- (B2); \draw[qarrow] (B2) -- (B3);
+  \draw[qarrow] (B3) -- (B4); \draw[qarrow] (B4) -- (B5);
+  % 量子信道：Alice 制备 -> Bob 测量
+  \draw[qarrow,qgreen] (A2.south) -- node[right,font=\small,text=qgreen]{量子信道} (B1.north);
+  % 经典公共信道：基比对与抽样
+  \draw[carrow] (A3.south) -- (B2.north);
+  \draw[carrow] (B2.north) -- (A3.south);
+  \draw[carrow] (A5.south) -- (B4.north);
+  \draw[carrow] (B4.north) -- (A5.south);
+  \node[font=\small,text=qgray] at (8.5,0.45) {经典公共信道};
+  % 步骤号
+  \foreach \x/\nn in {1.75/1,4.0/2,6.25/3,8.5/4,10.75/5,13.0/6}
+    \node[stepnum] at (\x,2.1) {\nn};
+\end{tikzpicture}
+\caption{BB84 协议时序图：量子态只在第 2 步经量子信道单向传输；基选择与抽样结果经经典
+公共信道双向公开（虚线），被窃听也无妨。}
+\label{fig:ch13-protocol}
+\end{figure}
+
+\begin{qnotice}{为什么公开基选择是安全的}
+Eve 偷听到“第 $i$ 个比特用了 $Z$ 基”，但她不知道这个比特本身的值，基选择与比特值在
+统计上独立，因此公开基比对\textbf{不泄露任何密钥信息}。这一步的聪明之处在于：把“必须
+保密的信息”压缩到最小的范围（只有比特值），其余全部公开。
+\end{qnotice}
+
+\subsection{无窃听时：双方密钥为何一致}\label{sec:ch13-consistency}
+
+协议第 4 步说“基相同的比特值必然相同”，这是协议正确性的基础，现在给出严格推导。设
+Alice 在第 $i$ 位用了基 $B\in\{Z,X\}$，制备了编码比特 $a$ 的态 $\ket{\psi_B^a}$。Bob
+在同一个基 $B$ 上测量。由第 3 章的 Born 规则，测得结果 $r$ 的概率为
+\[
+\Prb(r)=\braket{\psi_B^a}{P_r}{\psi_B^a},\qquad P_r=\text{基 }B\text{ 上结果 }r
+\text{ 的投影算符}.
+\]
+由于 $\ket{\psi_B^a}$ 本身就是基 $B$ 的本征态，$P_r\ket{\psi_B^a}$ 当 $r=a$ 时等于
+$\ket{\psi_B^a}$ 本身、当 $r\neq a$ 时为零。以 $Z$ 基为例：Alice 发 $\ket0$（$a=0$），
+Bob 用 $Z$ 基测量，结果 $0$ 的概率为 $\abs{\braket{0}{0}}^2=1$，结果 $1$ 的概率为
+$\abs{\braket{1}{0}}^2=0$。其余三种情形（$\ket1$ 测 $Z$，$\ket{+}$ 测 $X$，$\ket{-}$
+测 $X$）同理。因此：
+
+\begin{theorem}[BB84 正确性]\label{thm:ch13-bb84-correct}
+在无噪声、无窃听的信道上，若 Alice 与 Bob 选择了同一个基，则 Bob 的测量结果
+\textbf{确定地}等于 Alice 编码的比特；因此筛选后双方的比特串完全相同。
+\end{theorem}
+
+反之，若 Bob 选了另一个基，结果完全随机（如 $\abs{\braket{0}{+}}^2=\frac12$），这些
+比特既没有用也带不出信息，被筛选步骤丢弃。
+
+\subsection{窃听检测：拦截-重发攻击}\label{sec:ch13-eve}
+
+Eve 面对飞行的量子比特，能做什么？最直接的攻击是\textbf{拦截-重发}
+（intercept-resend）：把 Alice 发给 Bob 的每个量子比特拦下来，自己随机选一个基测量、
+记下结果，再\textbf{重新制备}一个与测量结果相同的态发给 Bob。由于 Eve 不知道 Alice
+用了哪个基，她有一半的概率选错基，而选错基的测量会不可逆地扰动量子态——这个扰动就是
+Alice 和 Bob 能检测到的“痕迹”。
+
+\begin{qexample}{拦截-重发攻击的误码率推导：$25\%$ 从何而来}
+Eve 对每个量子比特独立地随机选 $Z$ 基或 $X$ 基（各 $\frac12$）做拦截-重发攻击。证明：
+在 Bob 保留（即 Alice 与 Bob 基相同）的每个比特上，Bob 得到错误比特的概率恰为
+$\frac14$。
+\sikao{把“Eve 选基”与“Bob 出结果”看成两步独立随机事件，用全概率公式：
+先按 Eve 的基是否与 Alice 相同分两类，再在“基不同”的一类里算 Bob 出错的概率。}
+\jiexi 固定一个 Alice 制备了 $Z$ 基态 $\ket0$ 的比特（其余情形完全对称，不妨碍结论）。
+Alice 与 Bob 基相同，故 Bob 也测 $Z$ 基。
+
+\textbf{情形一：Eve 选对了基}（选 $Z$ 基，概率 $\frac12$）。Eve 测 $\ket0$ 得到 $0$，
+重发 $\ket0$——这个态与 Alice 原本发出的态完全一样，扰动为零。Bob 测 $Z$ 基得到 $0$，
+与 Alice 的比特一致，出错概率为 $0$。
+
+\textbf{情形二：Eve 选错了基}（选 $X$ 基，概率 $\frac12$）。Eve 用 $X$ 基测 $\ket0$：
+由 $\abs{\braket{+}{0}}^2=\abs{\braket{-}{0}}^2=\frac12$，她等概率地得到 $\ket{+}$ 或
+$\ket{-}$，并重发测得的态。Bob 再用 $Z$ 基测量：对 $\ket{+}$，
+\[
+\Prb(\text{得 }1)=\abs{\braket{1}{+}}^2=\frac12,\qquad
+\Prb(\text{得 }0)=\abs{\braket{0}{+}}^2=\frac12,
+\]
+对 $\ket{-}$ 同理。也就是说：\emph{只要 Eve 选错了基，Bob 的 $Z$ 基测量结果就是完全
+随机的}，有一半概率与 Alice 的比特 $0$ 不一致。故情形二下出错概率为 $\frac12$。
+
+把两步乘起来（全概率公式）：
+\[
+\Prb(\text{错})=\Prb(\text{Eve 选对基})\cdot0+\Prb(\text{Eve 选错基})\cdot\frac12
+=\frac12\cdot0+\frac12\cdot\frac12=\frac14.
+\]
+即：\emph{Eve 每拦截重发一个比特，就在最终密钥的对应位置上留下 $25\%$ 的误码率}。
+\pingzhu{注意概率相乘的合法性：Eve 的基选择与测量结果、Bob 的基选择都是独立随机事件。
+若 Alice 发的是 $X$ 基的态，把 $Z$ 与 $X$ 互换，推导一字不变——四个态的地位完全对称。}
+\end{qexample}
+
+这个 $25\%$ 是 BB84 安全性分析的灵魂数字。更一般地，可以证明（见本节的思维方法框）：
+\emph{无论 Eve 采用何种窃听策略（不只拦截-重发），她获取的信息量与她对信道引入的扰动
+之间都存在一个“此消彼长”的界限}——这正是量子力学“测量必扰动”原理（不可克隆定理的
+推论，见第 3 章）的定量表达。Eve 想多知道一点，Alice 和 Bob 就多看到一点误码。
+
+\begin{qmethod}{安全性论证的模板：把窃听者的操作纳入噪声预算}
+量子密码的安全性分析有一个固定套路：第一步，枚举 Eve 一切可能的操作（拦截-重发、
+纠缠辅助、光子数分裂……），证明\emph{每一种}都会在信道中留下痕迹；第二步，把“Eve
+获得的信息量”与“引入的误码率”绑定成一个不等式——Eve 知道得越多，误码率越高；第三步，
+把抽样测到的误码率当作\textbf{噪声预算}：扣除预算后，剩下的密钥通过隐私放大压缩到安全
+长度。这样安全性论证就从“猜 Eve 用了哪一招”升级为“不管 Eve 用什么招，误码率都会
+暴露她”。现代 QKD 的严格安全证明（如 Shor--Preskill 论证）正是这一模板的精密化。
+\end{qmethod}
+
+几种典型窃听策略的“痕迹”与对策汇总于 \cref{tab:ch13-attacks}。其中光子数分裂攻击
+针对的是现实硬件的细节：光纤 QKD 常用\textbf{弱相干脉冲}代替理想单光子源，脉冲偶尔
+携带多个光子，Eve 可以分走多余的光子而不扰动剩余部分；对策是在 Alice 端随机插入
+强度不同的\textbf{诱骗态}（decoy state），使 Eve 无法分辨哪些脉冲是“真信号”。
+
+\begin{table}[htbp]
+\centering
+\caption{常见窃听策略的原理、痕迹与检测防御手段}
+\label{tab:ch13-attacks}
+\begin{tabular}{@{}p{2.2cm}p{4.4cm}p{4.0cm}p{3.4cm}@{}}
+\toprule
+窃听策略 & 原理 & 留下的痕迹 & 检测与防御 \\
+\midrule
+拦截-重发 & 拦下量子比特，随机选基测量后重发 & 每个被截比特引入 $25\%$ 误码率 & 抽样比对，察觉概率 $1-(3/4)^n$ \\
+光子数分裂 & 利用弱相干脉冲中的多余光子分走一份 & 对单光子部分无扰动 & 诱骗态（decoy state）技术 \\
+纠缠攻击 & 用辅助量子比特与飞行比特纠缠，事后再测量 & 扰动与获得的信息量此消彼长 & 安全证明（噪声预算）＋隐私放大 \\
+中间人攻击 & 同时冒充 Alice 与 Bob 各跑一轮协议 & 量子信道本身无痕迹 & 经典信道认证 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{统计检测与抽样大小}
+
+Alice 和 Bob 不需要知道 Eve 的具体操作，只需统计误码率。设他们从筛选密钥中随机抽取
+$n$ 个比特公开比对。若 Eve 全程拦截-重发，每个抽样比特出错的概率为 $\frac14$，且各
+比特相互独立，于是：
+\[
+\Prb(n\text{ 个抽样比特全部正确})=\Bigl(\frac34\Bigr)^n,
+\qquad
+\Prb(\text{察觉窃听})=1-\Bigl(\frac34\Bigr)^n.
+\]
+这是一个以指数速度逼近 $1$ 的量：抽样越多，漏网概率越小。
+
+\begin{qexample}{抽样检测的威力估算}\label{ex:ch13-sampling}
+Eve 对整条量子信道做拦截-重发攻击，Alice 与 Bob 随机抽取 $n$ 个比特公开比对。分别求
+$n=10$、$n=50$、$n=100$ 时察觉窃听的概率；若要求漏检概率低于 $10^{-6}$，至少需抽样
+多少比特？
+\sikao{直接代入 $(3/4)^n$ 计算即可；解不等式 $(3/4)^n<10^{-6}$ 时两边取对数。}
+\jiexi 按 $1-(3/4)^n$ 计算：
+\[
+n=10:\ 1-0.75^{10}\approx 0.944,\qquad
+n=50:\ 1-0.75^{50}\approx 1-5.7\times10^{-7},
+\]
+\[
+n=100:\ 1-0.75^{100}\approx 1-3.2\times10^{-13}.
+\]
+要求 $(3/4)^n<10^{-6}$，两边取自然对数得 $n\ln\frac34<\ln10^{-6}$，即
+$n>\ln10^{-6}/\ln0.75\approx 48.02$，故只需抽样约 $49$ 个比特，漏检概率就低于百万分
+之一。
+\pingzhu{真实系统中还要扣除信道本身的噪声：若固有误码率为 $\varepsilon_0$，则 Eve
+把比例 $f$ 的比特全数拦截后，期望误码率变为 $\varepsilon_0+\frac14 f$，阈值应取在
+$\varepsilon_0$ 与 $\varepsilon_0+\frac14$ 之间的安全位置。抽样越接近统计阈值，越能
+用更少的公开比特做出判决。}
+\end{qexample}
+
+\subsection{经典后处理：信息调和与隐私放大}
+
+抽样通过后，Alice 和 Bob 手里是一串\textbf{几乎相同但不完美}的比特串：信道噪声会引入
+少量错误，Eve 也可能通过巧妙的攻击窃得部分信息。还需要两步经典处理。
+
+\textbf{信息调和}（information reconciliation）把双方比特串纠成完全相同。方法完全在
+经典公共信道上进行：把比特串分成小块，公开比较各块的\textbf{奇偶校验和}；校验和不同的
+块里必有奇数个错误，用二分查找定位并改正一个错误，然后重新分块迭代（这一思想的代表
+是 Cascade 协议）。公开奇偶校验会泄露少量信息（记泄露量为 $\ell_{\mathrm{EC}}$ 比特），
+但这没有关系——下一步会把这些泄露连同 Eve 的全部可能信息一起“洗掉”。
+
+\textbf{隐私放大}（privacy amplification）把“Eve 可能知道一部分”的长密钥压缩成
+“Eve 几乎一无所知”的短密钥。想法：Alice 随机选一个\textbf{通用哈希函数}
+$f:\{0,1\}^{n}\to\{0,1\}^{\ell}$（例如把比特串看成有限域上的多项式再取模），公开函数
+本身，双方同时用 $f$ 压缩密钥。理论可以证明：只要 $\ell$ 比 $n$ 减去“Eve 信息量的
+上界”再留出安全裕量，压缩后 Eve 对密钥的残余信息随 $n-\ell$ \textbf{指数}衰减。于是
+一个“Eve 知道一部分”的密钥，被蒸馏成“Eve 知道得可以忽略”的最终密钥。
+
+\begin{qnotice}{“检测到窃听就弃用”是 QKD 的特权}
+经典信道被偷听，收发双方浑然不觉；量子信道被窃听，双方可以通过误码率察觉，然后
+\textbf{把这一轮的密钥全部作废}。保密性不需要“信道绝对安全”，只需要“信道一旦不安
+全就能被发现”——这是 QKD 与一切经典密码的根本区别。
+\end{qnotice}
+
+\subsection{认证的必要性与现实系统}
+
+还有一个隐藏的前提必须补上：经典公共信道必须被\textbf{认证}。设想 Eve 不碰量子信道，
+而是躲在 Alice 与 Bob 之间分别冒充对方：对 Alice 扮演 Bob、对 Bob 扮演 Alice，各跑一轮
+BB84——于是 Alice 与“Bob”共享一把密钥，Bob 与“Alice”共享另一把密钥，中间人 Eve
+两头得利。这种\textbf{中间人攻击}说明：若无认证，任何密钥协商都无从谈起。实践中认证
+经典信道需要一个\textbf{事先共享的小量密钥}（可以非常短，且可部分复用），或用传统
+公钥密码辅助；密钥用一点少一点，称为“认证代价”。
+
+现实 QKD 系统已经走出实验室。据公开报道：基于\textbf{光纤}的城域 QKD 网络已在多国
+部署（对弱相干光源还需用\textbf{诱骗态}（decoy state）技术防范光子数分裂攻击）；而
+光纤损耗限制了传输距离（无中继约百公里量级），于是\textbf{卫星 QKD}应运而生。2016 年
+中国发射的世界首颗量子科学实验卫星\textbf{“墨子号”}（Micius），据公开报道于 2017 年
+实现星地之间约 1200 公里的纠缠分发与密钥分发，并支撑了“京沪干线”等骨干网络与
+跨洲际（北京—维也纳）的密钥中继实验。这些系统把 BB84 从一个思想实验变成了可用的
+基础设施。
+
+\section{E91 协议：基于纠缠的密钥分发}\label{sec:ch13-e91}
+
+1991 年，Ekert 提出了另一种思路：把密钥的随机性交给\textbf{纠缠}，安全性交给
+\textbf{贝尔不等式}。协议如图 \cref{fig:ch13-e91} 所示：
+
+\begin{enumerate}
+  \item 一个位于中央的源制备大量贝尔对 $\ket{\Phi^{+}}=\tfrac{1}{\sqrt2}
+  (\ket{00}+\ket{11})$，把每对的两个量子比特分别发给 Alice 与 Bob；
+  \item 双方各自独立随机地选基测量自己的一半（Ekert 原始方案用三个基；常见变体用
+  $Z,X$ 两基），并记录结果；
+  \item 测量全部结束后公开基选择：基相同的那些轮次的结果构成\textbf{密钥}；基不同
+  的轮次留作检验；
+  \item 用基不同的轮次统计第 4 章学过的 \textbf{CHSH 量}：
+  \[
+  S=\avg{AB}+\avg{AB'}+\avg{A'B}-\avg{A'B'}\le 2\ \text{（经典）},\qquad
+  \text{量子力学允许 }S\le2\sqrt2.
+  \]
+  若 $S$ 显著超过 $2$，说明信道中确有真纠缠、没有“预先写好的确定答案”，即 Eve 不
+  可能在通信开始前就掌握结果；若 $S\approx 2$，弃用本轮。
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=qblue,fill=qbg,rounded corners=2pt,align=center,
+    minimum width=2.6cm,minimum height=0.85cm,font=\small},
+  arrow/.style={-{Stealth[length=2.2mm]},thick,qdeep}]
+  \node[box] (src) at (0,0) {纠缠源\\每轮制备 $\ket{\Phi^+}$\\并分发两半};
+  \node[box] (A) at (-3.2,1.6) {Alice：随机选基\\测量并记录};
+  \node[box] (B) at (3.2,1.6) {Bob：随机选基\\测量并记录};
+  \draw[arrow,qgreen] (src.north west) -- (A.south) node[midway,left,font=\small,text=qgreen]{量子信道};
+  \draw[arrow,qgreen] (src.north east) -- (B.south) node[midway,right,font=\small,text=qgreen]{量子信道};
+  \draw[-{Stealth[length=2.2mm]},thick,dashed,qgray] (A.east) -- (B.west)
+    node[midway,above,font=\small,text=qgray]{公开基选择};
+  \node[box,fill=qbg2] (chsh) at (0,-1.8) {基不同的轮次\\统计 CHSH 量 $S$：\\$S>2$ 则信道可信};
+  \draw[-{Stealth[length=2.2mm]},thick,dashed,qgray] (A.south west) |- (chsh.west);
+  \draw[-{Stealth[length=2.2mm]},thick,dashed,qgray] (B.south east) |- (chsh.east);
+  \node[font=\small,text=qgray] at (0,0.78) {基相同的轮次 $\Rightarrow$ 密钥};
+\end{tikzpicture}
+\caption{E91 协议示意：纠缠源把贝尔对分发给双方；基相同的轮次产生密钥，基不同的轮次
+用来做 CHSH 检验，验证信道中是否真有纠缠。}
+\label{fig:ch13-e91}
+\end{figure}
+
+E91 的正确性来自贝尔态的一个简单性质：$\ket{\Phi^+}$ 在两组基下“长得一模一样”。
+把 $\ket{\pm}=\tfrac{1}{\sqrt2}(\ket0\pm\ket1)$ 反解为 $\ket0=\tfrac{1}{\sqrt2}
+(\ket{+}+\ket{-})$、$\ket1=\tfrac{1}{\sqrt2}(\ket{+}-\ket{-})$，代入得
+\[
+\ket{\Phi^{+}}=\frac{1}{\sqrt2}\bigl(\ket{00}+\ket{11}\bigr)
+=\frac{1}{\sqrt2}\bigl(\ket{++}+\ket{--}\bigr),
+\]
+所以无论双方都测 $Z$ 还是都测 $X$，两个结果必然相同——与 BB84 的筛选密钥一样。
+安全性的直觉则与 BB84 互补：CHSH 量超过 $2$ 意味着测量结果不可能由测量前的“确定
+变量”解释（第 4 章），而任何在测量前就窃取了结果的 Eve 本质上就是在扮演“确定变量”。
+因此，\emph{CHSH 违反越明显，Eve 事先知道得就越少}。
+
+\begin{qnotice}{E91 与 BB84 的关系}
+一句话概括：\textbf{E91 是 BB84 的纠缠版本}。若把 E91 的贝尔源交给 Alice 持有，由她
+先测自己的一半，那么在 Alice 测出 $\ket0/\ket1/\ket{+}/\ket{-}$ 的同时，飞向 Bob 的
+另一半已确定性坍缩为完全相同的四个 BB84 态之一——协议退化为 BB84。两类协议在安全
+理论中已被证明等价，BB84 因其实现简单而成为主流。
+
+（提示：第 4 章已证明量子力学允许 $S$ 取到 $2\sqrt2$，这是 E91 检验的理论上限。）
+\end{qnotice}
+
+\begin{qexample}{BB84 全程数值演示：10 个比特的完整走一遍}
+取 $n=10$。Alice 的随机比特与随机基、Bob 的随机基如下表（$Z$ 表示 $Z$ 基，$X$ 表示
+$X$ 基）：
+\begin{center}
+\begin{tabular}{@{}ccccccccccc@{}}
+\toprule
+位置 $i$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 \\
+\midrule
+Alice 比特 $a_i$ & 0 & 1 & 1 & 0 & 0 & 1 & 0 & 1 & 1 & 0 \\
+Alice 基 & $Z$ & $X$ & $Z$ & $Z$ & $X$ & $X$ & $Z$ & $X$ & $Z$ & $X$ \\
+Bob 基 & $Z$ & $Z$ & $X$ & $Z$ & $X$ & $X$ & $Z$ & $Z$ & $Z$ & $X$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+(1) 无窃听时：写出 Bob 的测量结果、筛选出的比特位置与值，抽样（公开位置 1、4、9）后
+给出最终密钥；(2) 若 Eve 做拦截-重发攻击（其基选择如表），计算 Bob 各位置的结果、筛选
+密钥的误码率，并说明抽样能否察觉窃听。
+\sikao{无窃听时同基测量确定；有 Eve 时逐位追踪“Alice 的态 $\to$ Eve 重发的态 $\to$
+Bob 的测量”，只在“Alice 基 $\neq$ Eve 基且 Bob 结果恰巧翻转”的位置出错。}
+\jiexi
+\textbf{(1) 无窃听情形。}基相同的位置是 $1,4,5,6,7,9,10$（共 $7$ 个）。同基测量确定
+（\cref{thm:ch13-bb84-correct}），Bob 的结果分别为 $0,0,0,1,0,1,0$；基不同的位置
+$2,3,8$ 的结果完全随机（此处分别为 $1,0,1$），一律丢弃。筛选密钥为
+$a_1a_4a_5a_6a_7a_9a_{10}=0001010$，无误码。抽样公开位置 $1,4,9$：双方都是 $0,0,1$，
+误码率 $0$，通过检验。剩余最终密钥为位置 $5,6,7,10$ 的比特 $0,1,0,0$，即密钥
+\textbf{0100}。
+
+\textbf{(2) Eve 拦截-重发情形。}设 Eve 的基选择依次为
+$Z,X,X,X,Z,X,Z,X,X,X$，逐位追踪：
+\begin{center}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+位置 & Alice 态 & Eve 基/测 & 重发 & Bob 基/结果 & 一致? \\
+\midrule
+1 & $\ket0$ & $Z:\ket0$ & $\ket0$ & $Z:0$ & 是 \\
+2 & $\ket{-}$ & $Z:\ket1$ & $\ket1$ & $Z:1$ & 丢弃 \\
+3 & $\ket1$ & $X:\ket{+}$ & $\ket{+}$ & $X:0$ & 丢弃 \\
+4 & $\ket0$ & $X:\ket{+}$ & $\ket{+}$ & $Z:1$ & 出错 \\
+5 & $\ket{+}$ & $Z:\ket0$ & $\ket0$ & $X:0$ & 是 \\
+6 & $\ket{-}$ & $X:\ket{-}$ & $\ket{-}$ & $X:1$ & 是 \\
+7 & $\ket0$ & $Z:\ket0$ & $\ket0$ & $Z:0$ & 是 \\
+8 & $\ket{-}$ & $X:\ket{-}$ & $\ket{-}$ & $Z:1$ & 丢弃 \\
+9 & $\ket1$ & $X:\ket{+}$ & $\ket{+}$ & $Z:0$ & 出错 \\
+10 & $\ket{+}$ & $X:\ket{+}$ & $\ket{+}$ & $X:0$ & 是 \\
+\bottomrule
+\end{tabular}
+\end{center}
+筛选密钥 $7$ 个位置中出错 $2$ 个（位置 $4$ 与 $9$），误码率 $\frac27\approx28.6\%$，与
+拦截-重发攻击的理论期望 $25\%$ 相近（小样本的统计涨落）。若抽样恰好抽到位置 $1,4,9$，
+其中 $2$ 个出错，误码率 $67\%$，远超无噪声阈值 $0$，Alice 与 Bob 立即察觉窃听，丢弃
+本轮全部密钥。
+\pingzhu{两点体会：其一，Eve 的每次拦截都只有 $25\%$ 概率留下“罪证”，但一次抽样检测
+只消几十个比特就能让“全身而退”的概率降到百万分之一（例题 13.3 已算）；
+其二，位置 4 与 9 的“出错”在 Eve 看来纯属运气——她并不知道哪个重发的态会与 Alice 的
+比特相悖，这正是她无法操纵的随机性。}
+\end{qexample}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 一次一密 $c=m\oplus k$ 在密钥均匀随机且不复用时是\textbf{完美保密}的：
+  $\Prb(m|c)=\Prb(m)$，证明核心是“给定 $c$，每个 $m'$ 都对应恰好一把密钥”。
+  其瓶颈是密钥分发；RSA 依赖大整数分解困难，而 Shor 算法（第 8 章）从原理上摧毁它。
+  \item BB84 用 $Z$ 基 $\ket0,\ket1$ 与 $X$ 基 $\ket{+},\ket{-}$ 编码比特；协议六步：
+  随机制备 $\to$ 随机选基测量 $\to$ 公开基比对 $\to$ 筛选 $\to$ 抽样估误码 $\to$
+  信息调和与隐私放大。
+  \item 同基测量结果确定，故无窃听时筛选密钥双方一致；拦截-重发攻击每拦截一个比特
+  引入误码率 $\frac12\times\frac12=\frac14$。
+  \item 抽样 $n$ 个比特时窃听被察觉的概率为 $1-(3/4)^n$，随 $n$ 指数逼近 $1$；安全
+  论证的模板是“把窃听者的操作纳入噪声预算”。
+  \item 经典后处理：信息调和用奇偶校验纠错，隐私放大用通用哈希把 Eve 的信息稀释到
+  指数小；经典信道必须认证以防中间人攻击。现实系统包括光纤网络与“墨子号”卫星 QKD。
+  \item E91 用贝尔态分发加 CHSH 检验验证信道安全，是 BB84 的纠缠版本。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3em]
+\paragraph*{基础题}
+\item 用异或的性质验证一次一密解密：$(m\oplus k)\oplus k=m$。若 Alice 与 Bob 把同一把
+密钥 $k$ 用两次，加密两个明文 $m_1,m_2$，证明 $c_1\oplus c_2=m_1\oplus m_2$，并说明
+这为什么危险（提示：明文常有固定格式，如英文信件开头）。
+\item Alice 制备 $\ket{+}$，Bob 用 $Z$ 基测量。求 Bob 得 $0$、得 $1$ 的概率各为多少
+（提示：$\abs{\braket{0}{+}}^2=\abs{\braket{1}{+}}^2$）；并说明为什么基不匹配的比特在
+筛选中被丢弃。
+\item 求 BB84 四个态两两的内积模方 $\abs{\braket{+}{0}}^2$、$\abs{\braket{-}{0}}^2$、
+$\abs{\braket{+}{-}}^2$，并解释它们在窃听检测中的作用。
+\paragraph*{进阶题}
+\item 重做拦截-重发攻击的误码率推导，改为 Alice 发 $X$ 基态 $\ket{-}$，验证结果仍是
+$\frac14$；若 Eve 只拦截总比特数的一半（另一半原样放行），筛选密钥的期望误码率是多少
+（答案：$\frac18$）？
+\item 设 Eve 全程拦截-重发，Alice 与 Bob 抽样 $n$ 个比特。写出漏检概率的表达式；求
+$n$ 至少多大时漏检概率低于 $10^{-9}$（提示：解 $(3/4)^n<10^{-9}$，答案约为 $73$）。
+\item 证明贝尔态在 $X$ 基下的展开 $\ket{\Phi^+}=\tfrac{1}{\sqrt2}(\ket{++}+\ket{--})$，
+并由此说明 E91 中双方都测 $X$ 时结果必然相同。
+\paragraph*{挑战题}
+\item 描述针对 QKD 的中间人攻击完整流程：Eve 如何同时与 Alice、Bob 各跑一轮 BB84 而
+不被发现？为什么经典信道的认证能堵住这个漏洞，认证密钥为什么可以很短？
+\item （思考题）抽样比对本身要在经典公共信道上公开少量比特。查资料或自行推理：这些
+公开的抽样比特为什么不会威胁最终密钥的安全性（提示：它们已被剔除出最终密钥，且只占
+很小比例）。
+\end{enumerate}

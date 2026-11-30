@@ -1,0 +1,443 @@
+% ======================================================================
+% 第 1 章 绪论：计算的本质与量子计算图景
+% ======================================================================
+\chapter{绪论：计算的本质与量子计算图景}
+
+\begin{goals}
+读完本章，你将能够：
+\begin{itemize}
+  \item 用自己的话说清“计算”的抽象定义，以及比特、逻辑门与电路的作用；
+  \item 理解可逆计算与信息擦除的物理代价（Landauer 原理）的大致含义；
+  \item 通过双缝干涉实验体会“概率幅”与“概率”的本质区别；
+  \item 说出量子计算发展史上的三个里程碑事件及其意义；
+  \item 初步理解“多项式时间”与“指数时间”的区别，知道量子算法可能加速哪些问题；
+  \item 了解全书的知识地图与学习路径。
+\end{itemize}
+\end{goals}
+
+量子计算机是依据量子力学原理处理信息的机器。在正式进入数学与物理细节之前，本章先回答
+三个最基本的问题：\emph{什么叫计算}？\emph{经典计算机凭什么能计算}？\emph{量子力学给计算
+带来了什么新的可能性}？本章不需要任何超出高中知识范围的准备；凡是后面要反复使用的概念，
+我们都会在这里先埋下直觉的种子。
+
+\section{什么是计算}
+
+\subsection{计算即规则的执行}
+
+在计算机科学中，“计算”被抽象成一件非常简单的事情：\emph{给定输入，按照确定的规则做
+若干步操作，得到输出}。这里的“规则”可以是你熟悉的加法口诀，也可以是一台电子计算机
+执行的上亿条指令。重要的不是执行者是人还是机器，而是\textbf{规则的确定性与有限性}：
+同样的输入必须得到同样的输出，而且每一步操作都是事先写好的。
+
+\begin{qexample}{用小学算术理解“计算”的三要素}
+写出用“竖式相加”计算 $127+348$ 的过程，并指出其中的输入、规则与输出。
+\sikao{把熟悉的竖式操作抽象成“输入—规则—输出”三段，就能抓住计算的形式化本质。}
+\jiexi 竖式过程为：
+\begin{center}
+\begin{tabular}{rrrr}
+  & 1 & 2 & 7 \\
+$+$ & 3 & 4 & 8 \\
+\cline{2-4}
+$=$ & 4 & 7 & 5
+\end{tabular}
+\end{center}
+其中：\textbf{输入}是两个十进制数 $127$ 与 $348$；\textbf{规则}是“个位对齐、逐位相加、
+满十进一”的有限条操作指令；\textbf{输出}是 $475$。
+\pingzhu{这个例子的要点在于：计算与“心算”“笔算”这些具体载体无关。把规则写得足够
+机械（每一步都无歧义），任何按规则执行的机器都能完成计算——这正是现代计算机的立足点。}
+\end{qexample}
+
+\begin{definition}[图灵机的直观描述]
+\textbf{图灵机}是一个理想化的计算模型：它由一条两端无限长的纸带、一个可沿纸带左右移动
+的读写头、以及一张“状态转移表”组成。纸带的每个格子可写一个符号；读写头根据\emph{当前
+格子里的符号}与\emph{当前状态}，查表决定：写下什么新符号、向左还是向右移动、进入什么
+新状态。整个过程机械地进行，直到进入“停机”状态，此时纸带上的内容就是输出。
+\end{definition}
+
+英国数学家图灵（A.~M.~Turing）在 1936 年提出这个模型，并证明了著名的
+\textbf{Church--Turing 论题}：任何一台现实世界中可建造的计算设备所能完成的计算，
+图灵机都能完成。你的笔记本电脑、手机，乃至量子计算机，从“能算什么”的角度看，都不会
+超过图灵机。既然如此，研究量子计算还有什么意义呢？答案藏在另一个问题里——
+\emph{算同一件事，需要花多少步}。这正是本章第 \ref{sec:complexity} 节的主题。
+
+\subsection{比特、逻辑门与电路}
+
+经典计算机在底层把一切信息都编码成二进制的 $0$ 和 $1$。一个取值只能是 $0$ 或 $1$ 的
+物理系统，称为一个\textbf{比特}（bit）。要处理比特，需要三类基本操作：
+
+\begin{itemize}
+  \item \textbf{输入}：把外部信息写入比特；
+  \item \textbf{变换}：对若干比特做逻辑运算；
+  \item \textbf{读取}：读出比特的取值，作为输出。
+\end{itemize}
+
+对单个比特的变换只有四种可能：保持 $0\to0,1\to1$（恒等）、翻转 $0\to1,1\to0$（非门
+$\mathsf{NOT}$）、恒置 $0$、恒置 $1$。其中最有意义的是 $\mathsf{NOT}$ 门。对两个比特的
+变换，常用的有 $\mathsf{AND}$（与）、$\mathsf{OR}$（或）、$\mathsf{XOR}$（异或）等，
+它们的真值表如下。
+
+\begin{table}[htbp]
+\centering
+\caption{常用逻辑门的真值表}
+\label{tab:ch1-gates}
+\begin{tabular}{cc|cccc}
+\toprule
+$x$ & $y$ & $x~\mathsf{AND}~y$ & $x~\mathsf{OR}~y$ & $x~\mathsf{XOR}~y$ & $\mathsf{NOT}~x$ \\
+\midrule
+0 & 0 & 0 & 0 & 0 & 1 \\
+0 & 1 & 0 & 1 & 1 & 1 \\
+1 & 0 & 0 & 1 & 1 & 0 \\
+1 & 1 & 1 & 1 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{qnotice}{一个容易被忽略的事实}
+只用 $\mathsf{AND}$、$\mathsf{OR}$、$\mathsf{NOT}$ 这三种门，按一定方式连线
+（即构成\textbf{电路}），就能实现任意有限规则的逻辑函数。换句话说，\emph{所有经典
+计算都可以归结为这三种基本操作的有序组合}。这组门称为“通用门集”。后面我们会看到，
+量子计算也有自己的“通用门集”，而寻找它正是建立量子电路理论的关键一步。
+\end{qnotice}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  % 半加器电路
+  \node (x) at (0,2) {$x$};
+  \node (y) at (0,1) {$y$};
+  \draw[->] (x) -- (1.2,2);
+  \draw[->] (y) -- (1.2,1);
+  \node[draw,rounded corners,fill=qbg] (xor) at (2.6,1.7) {XOR};
+  \node[draw,rounded corners,fill=qbg] (and) at (2.6,0.3) {AND};
+  \draw[->] (1.2,2) |- (xor.west);
+  \draw[->] (1.2,1) |- (xor.south west);
+  \draw[->] (1.2,1) |- (and.west);
+  \draw[->] (1.2,2) |- (and.north west);
+  \draw[->] (xor.east) -- (4.4,1.7) node[right] {$s=x\oplus y$（和）};
+  \draw[->] (and.east) -- (4.4,0.3) node[right] {$c=x\cdot y$（进位）};
+\end{tikzpicture}
+\caption{一位半加器电路：两个输入 $x,y$，输出本位的和 $s$ 与进位 $c$。多位的加法器由
+多个这样的模块级联而成，这正是“复杂计算 = 简单门的组合”的直观体现。}
+\label{fig:ch1-halfadder}
+\end{figure}
+
+\subsection{可逆计算与 Landauer 原理}
+
+仔细观察 \cref{tab:ch1-gates} 会发现一个不对称：$\mathsf{NOT}$ 与 $\mathsf{XOR}$ 的
+输出能唯一反推出输入（称为\textbf{可逆}），而 $\mathsf{AND}$、$\mathsf{OR}$ 不能——
+比如 $\mathsf{AND}$ 输出 $0$ 时，输入可能是 $00$、$01$ 或 $10$，信息在运算中“丢失”了。
+
+\begin{qmethod}{把“信息”当作物理量来清点}
+计算不只是数学游戏：比特必须储存在真实的物理系统里，逻辑门必须由真实的物理过程实现。
+因此可以问一个物理问题：\emph{一次不可逆的逻辑运算，物理上必须付出什么代价？}
+\end{qmethod}
+
+物理学家 Landauer 在 1961 年证明：\textbf{擦除 1 比特信息（把未知的 $0/1$ 重置为确定
+的 $0$），在温度为 $T$ 的环境中至少消耗能量 $k_B T \ln 2$}，其中 $k_B\approx
+1.38\times10^{-23}\,\mathrm{J/K}$ 是玻尔兹曼常数。这个量在室温下约为
+$3\times10^{-21}\,\mathrm{J}$，小到可以忽略；但它的意义在于原则：\emph{不可逆计算必然
+伴随能量耗散}。反过来，1973 年 Bennett 证明：任何计算都可以改写成\textbf{可逆}的形式
+（代价是使用更多比特），从而原则上可以做到不耗散能量。
+
+\begin{qexample}{用可逆门构造不可逆门：Toffoli 门}
+三比特的 \textbf{Toffoli 门}定义为：前两个比特保持不动，第三个比特在前两个都为 $1$
+时翻转，即 $(x,y,z)\mapsto(x,y,z\oplus xy)$。验证：
+(1) 它是可逆的；(2) 令 $z=0$ 时，第三个比特输出恰为 $x~\mathsf{AND}~y$。
+\sikao{可逆性的通用判据是“输出能否唯一反推出输入”。对 Toffoli 门，试着对输出
+$(x,y,z\oplus xy)$ 再作用一次同样的门，观察会发生什么。}
+\jiexi
+(1) 设输出为 $(x',y',z')=(x,y,z\oplus xy)$。再次作用 Toffoli 门：
+\[
+(x',y',z'\oplus x'y')=\bigl(x,\,y,\,(z\oplus xy)\oplus xy\bigr)=(x,y,z),
+\]
+因为异或满足结合律且 $a\oplus a=0$。输出能唯一恢复输入，故 Toffoli 门可逆，且它
+\emph{以自身为逆}。
+(2) 令 $z=0$，则 $z\oplus xy=0\oplus xy=xy=x~\mathsf{AND}~y$，正是与门的输出。
+\pingzhu{结论：只要把输入比特 $z=0$ 当作“辅助比特”，Toffoli 门就能完成不可逆的
+$\mathsf{AND}$ 运算，同时整体保持可逆。Toffoli 门本身也是一个通用经典门——单靠它
+就能实现任意经典逻辑。我们将在第 5 章看到它在量子电路中的重要地位。}
+\end{qexample}
+
+这个例子暗示了一条重要思路：\emph{把辅助比特（“工作寄存器”）明明白白地写在电路里，
+把信息守恒摆在明面上}，计算理论将变得更为清晰。量子计算的电路模型正是继承了这一思想。
+
+\section{量子力学带来的新图景}
+
+\subsection{从双缝实验说起：概率幅取代概率}
+
+量子力学最反直觉、也最核心的一点，可以通过高中就学过的双缝干涉实验来说明。用一束
+电子（或光子）依次通过两条狭缝到达屏幕，实验给出两条看似矛盾的结论：
+
+\begin{enumerate}
+  \item 单个电子到达屏幕的位置是\textbf{随机}的，但大量电子落点构成的图案是\textbf{确定
+  的干涉条纹}（明暗相间），与声波、水波的干涉图案一模一样；
+  \item 即使每次只发射\emph{一个}电子、一个一个地记录落点，累积足够多次后，干涉条纹
+  依然出现。
+\end{enumerate}
+
+第 2 条最令人困惑：单个电子“只通过其中一条缝”，为什么还会出现两条缝都开放时才有的
+干涉条纹？经典概率论无法解释这一点。让我们做一个只有两束波的最小模型来体会其中的数学。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % 双缝干涉示意
+  \draw[fill=qgray!20] (-1.2,-2.4) rectangle (-0.8,2.4);
+  \draw[fill=white] (-1.2,0.6) rectangle (-0.8,1.0);
+  \draw[fill=white] (-1.2,-1.0) rectangle (-0.8,-0.6);
+  \draw[->,thick,qblue] (-3,0.8) -- (-1.2,0.8);
+  \draw[->,thick,qblue] (-3,-0.8) -- (-1.2,-0.8);
+  \draw[thick,qdeep] (-0.8,0.8) -- (2.6,0.1);
+  \draw[thick,qdeep] (-0.8,-0.8) -- (2.6,0.1);
+  \draw[dashed,qgray] (-0.8,0.8) -- (2.6,0.9);
+  \draw[dashed,qgray] (-0.8,-0.8) -- (2.6,-0.9);
+  \fill[qgreen] (2.6,0.1) circle (2pt);
+  \draw[->] (2.6,0.1) -- (3.4,0.1) node[right,font=\small] {屏幕中心：波峰叠加，亮纹};
+  \node[font=\small,anchor=east] at (-3,0.8) {波 1（幅 $A_1$）};
+  \node[font=\small,anchor=east] at (-3,-0.8) {波 2（幅 $A_2$）};
+\end{tikzpicture}
+\caption{双缝干涉的最小模型：两束波在屏幕某点叠加，叠加后的\textbf{振幅}再取平方才是
+观测到的\textbf{强度}。量子力学的核心观念是：粒子到达某点的“概率”由这样的“概率幅”
+叠加后取模方给出。}
+\label{fig:ch1-doubleslit}
+\end{figure}
+
+两列波在屏幕某点 $x$ 处分别贡献振幅 $A_1(x)$ 与 $A_2(x)$。波的叠加规则是
+\textbf{先加振幅、再取平方}：
+\[
+\text{强度}(x)=\abs{A_1(x)+A_2(x)}^2
+=\abs{A_1(x)}^2+\abs{A_2(x)}^2+2\Re\bigl[\conj{A_1(x)}A_2(x)\bigr].
+\]
+若 $A_1,A_2$ 同相（都取正），强度为 $\abs{A_1}^2+\abs{A_2}^2+2\abs{A_1A_2}$，大于各自
+强度之和——这就是\textbf{相长干涉}（亮纹）；反相时交叉项变负，出现\textbf{相消干涉}
+（暗纹）。而经典概率论里，两事件“通过缝 1”与“通过缝 2”互斥，概率只能相加：
+\[
+P_{\text{经典}}=\abs{A_1}^2+\abs{A_2}^2,
+\]
+交叉项 $2\Re(\conj{A_1}A_2)$ 是纯粹量子力学的贡献，它的正负取决于相位。
+
+\begin{definition}[概率幅]
+在量子力学中，一个事件发生的\textbf{概率幅}是一个复数，其模方的含义是概率；多个
+不可区分的路径对同一事件贡献概率幅，\textbf{总概率幅等于各路径概率幅之和}，概率等于
+总概率幅的模方。
+\end{definition}
+
+\begin{qexample}{干涉项的计算}
+设某粒子到达探测器有两条不可区分的路径，概率幅分别为 $A_1=\tfrac{1}{2}$ 与
+$A_2=\tfrac{\im}{2}$（$\im^2=-1$）。求粒子被探测到的概率；若两条路径可区分
+（经典情形），概率又为多少？
+\sikao{先按“模方”规则算各自的概率，再算相干叠加的模方，对比二者之差就是干涉项。}
+\jiexi 量子情形，总概率幅为
+\[
+A=A_1+A_2=\frac{1}{2}+\frac{\im}{2}=\frac{1+\im}{2},
+\]
+概率为
+\[
+P=\abs{A}^2=\abs{\frac{1+\im}{2}}^2=\frac{\abs{1+\im}^2}{4}
+=\frac{1^2+1^2}{4}=\frac{1}{2}.
+\]
+经典情形（路径可区分，概率直接相加）：
+\[
+P_{\text{经典}}=\abs{A_1}^2+\abs{A_2}^2=\frac{1}{4}+\frac{1}{4}=\frac{1}{2}.
+\]
+\pingzhu{本例两个概率恰好相等，说明“量子”未必总是大于“经典”：关键在交叉项
+$2\Re(\conj{A_1}A_2)$。这里 $\conj{A_1}A_2=\frac12\cdot\frac{\im}{2}=\frac{\im}{4}$ 为
+纯虚数，实部为零，干涉项消失。若取 $A_1=A_2=\frac12$，则 $P=1$ 而
+$P_{\text{经典}}=\frac12$——量子干涉可以把概率从 $\frac12$ 提升到 $1$。Grover 搜索算法
+（第 9 章）的精髓正是用这样的干涉“聚焦”概率。}
+\end{qexample}
+
+\subsection{叠加与测量：量子比特的雏形}
+
+把“两条路径”替换成“两个基本状态 $0$ 和 $1$”，就得到了\textbf{量子比特}（qubit）的
+雏形：一个量子比特的一般状态是
+\[
+\ket{\psi}=\alpha\ket{0}+\beta\ket{1},
+\]
+其中 $\alpha,\beta$ 是复数概率幅，满足 $\abs{\alpha}^2+\abs{\beta}^2=1$。它不像经典
+比特那样“非 $0$ 即 $1$”，而是可以同时携带两种取值的概率幅——这就是\textbf{叠加}。
+但测量是破坏性的：测量结果只能是 $0$ 或 $1$，得到 $0$ 的概率为 $\abs{\alpha}^2$，
+得到 $1$ 的概率为 $\abs{\beta}^2$；测量之后，量子比特“坍缩”到与结果一致的状态。
+这些规则将在第 3 章严格建立，这里只需先建立一个关键印象：
+
+\begin{qnotice}{叠加态里存着“比概率更多”的东西}
+概率幅 $\alpha,\beta$ 不仅模长有意义，其\textbf{相对相位}也可被干涉实验观测到。
+正是这个“多出来的自由度”，让量子计算机能以 $n$ 个量子比特同时编码 $2^n$ 个概率幅，
+并通过干涉操纵它们。经典计算机储存 $2^n$ 个实数需要指数多个比特，而量子态用 $n$ 个
+量子比特就够了——这是量子计算潜力的最朴素来源。
+\end{qnotice}
+
+\section{量子计算简史}
+
+\begin{table}[htbp]
+\centering
+\caption{量子计算发展里程碑}
+\label{tab:ch1-milestones}
+\begin{tabular}{@{}cll@{}}
+\toprule
+年份 & 人物 & 贡献 \\
+\midrule
+1982 & Feynman & 提出用量子系统模拟量子系统，指出经典模拟的指数困难 \\
+1985 & Deutsch & 提出量子图灵机模型与第一个量子算法（Deutsch 算法） \\
+1994 & Shor & 提出大整数分解的量子多项式算法，轰动世界 \\
+1996 & Grover & 提出平方根加速的量子搜索算法 \\
+1998 & 多组 & 核磁共振量子计算演示（2 比特） \\
+2001 & IBM 等 & Shor 算法分解 $15=3\times5$ 的实验演示 \\
+2016 & IBM & 5 比特超导量子处理器上线云平台 \\
+2019 & Google & 53 比特超导芯片“悬铃木”量子优越性实验 \\
+2021 至今 & 多团队 & 百比特级处理器、表面码纠错、变分算法蓬勃发展 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+理解这段历史，需要抓住一条主线：\emph{先有“模拟量子系统”的需求（Feynman），再有
+“量子计算能更快”的证据（Deutsch--Jozsa、Bernstein--Vazirani），最后是撼动密码学的
+Shor 算法，使量子计算成为一门工程学科}。Shor 算法的意义尤为深远：今天互联网广泛使用
+的 RSA 加密依赖“大整数分解很难”这一假设，而 Shor 算法表明量子计算机分解大整数只需
+多项式时间。这也是本书第 8 章会用整整一章推导它的原因。
+
+\section{计算复杂度初步}\label{sec:complexity}
+
+\subsection{多项式的世界与指数的世界}
+
+衡量算法效率，不看“绝对秒数”（它与硬件有关），而看\textbf{运算步数随输入规模
+$n$ 的增长方式}。输入规模 $n$ 通常取“表示输入所需的比特数”，例如整数 $N$ 的规模是
+$n=\lceil\log_2 N\rceil$。我们使用渐近记号 $\bigO{\cdot}$：称 $f(n)=\bigO{g(n)}$，
+若存在常数 $c$ 与 $n_0$，使 $n\ge n_0$ 时恒有 $f(n)\le c\,g(n)$。粗略地说，
+$\bigO{\cdot}$ 描述函数“增长的上限”。
+
+\begin{definition}[多项式时间与指数时间]
+若一个算法在最坏情形下的运算步数为 $\bigO{n^k}$（$k$ 为常数），则称它在
+\textbf{多项式时间}内运行，认为它是“高效的”。若步数至少随 $n$ 指数增长，如
+$\bigO{2^{n}}$、$\bigO{2^{\sqrt{n}}}$，则称其为\textbf{指数时间}算法，认为它在
+$n$ 较大时“实际不可行”。
+\end{definition}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.72\textwidth,height=5.2cm,
+  xlabel={输入规模 $n$},ylabel={运算步数（示意）},
+  legend pos=north west,grid=major,font=\small,
+  xmin=1,xmax=50,ymin=0,ymax=2600]
+  \addplot[thick,qblue,domain=1:50] {x^2};
+  \addlegendentry{$n^2$（多项式）}
+  \addplot[thick,qgreen,domain=1:50] {20*x};
+  \addlegendentry{$20n$（多项式）}
+  \addplot[thick,qred,domain=1:50] {2^x/1e12};
+  \addlegendentry{$2^{n}$（指数）}
+  \addplot[thick,qorange,domain=1:50] {2^(sqrt(x))/1e4};
+  \addlegendentry{$2^{\sqrt{n}}$（次指数）}
+\end{axis}
+\end{tikzpicture}
+\caption{多项式增长与指数增长的对比（纵轴已分别缩放以便同图显示）。$n$ 足够大时，
+任何指数增长最终都会超过任何多项式增长。}
+\label{fig:ch1-growth}
+\end{figure}
+
+\begin{qexample}{指数增长的威力：$n=100$ 时的直观估计}
+估计当输入规模 $n=100$ 时，$\bigO{n^3}$ 算法与 $\bigO{2^n}$ 算法各需多少步；若每秒
+执行 $10^9$ 步，各需多久？
+\sikao{直接代入数值即可，重点是体会指数级步数在时间尺度上的天文数字。}
+\jiexi
+$n^3=100^3=10^6$ 步，耗时 $10^6/10^9=10^{-3}$ 秒；
+$2^n=2^{100}\approx1.27\times10^{30}$ 步，耗时约 $1.27\times10^{21}$ 秒
+$\approx4\times10^{13}$ 年，约为宇宙年龄（$1.38\times10^{10}$ 年）的 3000 倍。
+\pingzhu{“多项式 vs 指数”是贯穿全书的标尺。经典计算机上分解大整数、模拟量子系统的
+已知最好算法都是（次）指数时间，而量子算法是多项式时间——差距不在常数，而在增长
+方式本身。}
+\end{qexample}
+
+\subsection{量子加速的版图}
+
+目前已知的、量子算法相对经典算法有严格或强烈证据加速的问题，可以归纳如下。
+
+\begin{table}[htbp]
+\centering
+\caption{代表性量子算法的加速对比（$n$ 为输入规模；经典一列为已知最好经典算法）}
+\label{tab:ch1-speedup}
+\begin{tabular}{@{}llll@{}}
+\toprule
+问题 & 经典复杂度 & 量子复杂度 & 本书章节 \\
+\midrule
+大整数分解 $N$（规模 $n=\log N$） & $2^{\tilde{\OO}(n^{1/3})}$ & $\bigO{n^3}$（Shor） & 第 8 章 \\
+离散对数 & 次指数 & $\bigO{n^3}$（Shor） & 第 8 章 \\
+无序数据库搜索（$N$ 项） & $\bigO{N}$ & $\bigO{\sqrt N}$（Grover） & 第 9 章 \\
+黑箱函数是否恒常（Deutsch--Jozsa） & $\bigO{2^n}$ 次询问 & $1$ 次询问 & 第 6 章 \\
+隐藏周期（Simon/Shor 子程序） & $\bigO{2^n}$ & $\bigO{n}$ 次询问 & 第 6 章 \\
+量子系统模拟 & 指数 & 多项式 & 第 14 章 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{量子复杂度类：一点展望}
+
+与经典复杂度类 $\mathsf P$（多项式可解）、$\mathsf{NP}$（多项式可验证）相对应，量子
+复杂度类 \textbf{BQP} 定义为“量子计算机能在多项式时间内以出错概率不超过
+$\tfrac13$ 解决的问题集合”。已知关系为
+\[
+\mathsf{P}\ \subseteq\ \mathsf{BQP}\ \subseteq\ \mathsf{PSPACE},
+\]
+而 $\mathsf{BQP}$ 与 $\mathsf{NP}$ 的关系至今未知。这意味着：\emph{我们既不知道量子
+计算机能否解决所有 $\mathsf{NP}$ 问题，也坚信它不会解决一切问题}——例如无序搜索的
+$\sqrt{N}$ 加速已经被证明是量子力学所能给出的最优加速。量子计算的价值在于
+\emph{针对特定结构}的指数加速，而不是万能加速。
+
+\section{本书的路线图}
+
+全书的知识结构如 \cref{fig:ch1-roadmap} 所示。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  block/.style={draw=qblue,fill=qbg,rounded corners,align=center,
+    text width=2.4cm,minimum width=2.4cm,minimum height=0.85cm,font=\small},
+  arrow/.style={-{Stealth[length=2.5mm]},thick,qdeep}]
+  \node[block] (a) {第 1--2 章 绪论与数学基础};
+  \node[block,right=1.2cm of a] (b) {第 3--4 章 量子态与纠缠};
+  \node[block,right=1.2cm of b] (c) {第 5 章 量子门与电路};
+  \node[block,right=1.2cm of c] (d) {第 6--9 章 量子算法核心};
+  \node[block,below=1.1cm of d] (e) {第 10--14 章 密度矩阵·纠错·硬件·密码·变分算法};
+  \node[block,below=1.1cm of c] (f) {附录 数学附录·Qiskit 实验};
+  \draw[arrow] (a)--(b); \draw[arrow] (b)--(c); \draw[arrow] (c)--(d);
+  \draw[arrow] (d)--(e);
+  \draw[arrow,dashed] (b.south) |- (f.west);
+  \node[font=\small,text=qgray,below=0.35cm of e] {通向学科前沿};
+\end{tikzpicture}
+\caption{本书路线图：先建数学工具，再建量子语言，进而掌握电路模型与核心算法，
+最后进入现代主题。虚线表示附录可随时查阅。}
+\label{fig:ch1-roadmap}
+\end{figure}
+
+\begin{qsummary}
+\begin{itemize}
+  \item 计算 = 输入按确定规则经有限步变换为输出；图灵机刻画了计算的普适模型。
+  \item 经典计算由比特与通用逻辑门（AND/OR/NOT）构成；不可逆运算必然伴随信息擦除，
+  可用可逆门（如 Toffoli）加辅助比特改写任何计算。
+  \item 量子力学的核心新观念：事件的概率来自\textbf{概率幅}的叠加，先加幅、再取模方，
+  交叉项即干涉项；经典概率是概率幅模方的无干涉特例。
+  \item 量子比特 $\ket{\psi}=\alpha\ket0+\beta\ket1$ 同时携带两个概率幅；测量得到 $0$
+  或 $1$ 的概率分别为 $\abs{\alpha}^2,\abs{\beta}^2$。
+  \item 效率标尺是增长方式：多项式时间 = 高效，指数时间 = 不可行；量子算法在分解、
+  搜索、模拟等问题上提供指数或平方根级加速，但并非万能。
+\end{itemize}
+\end{qsummary}
+
+\section*{练习题}
+\begin{enumerate}[label=习题~\arabic{chapter}.\arabic*,leftmargin=3.2em]
+\item 用真值表证明：$\mathsf{AND}$ 可以只用 $\mathsf{NOT}$ 与 $\mathsf{OR}$ 实现
+（提示：德摩根律 $x\wedge y=\neg(\neg x\vee\neg y)$）。
+\item 写出 $\mathsf{XOR}$ 门用 $\mathsf{AND}$、$\mathsf{OR}$、$\mathsf{NOT}$ 表示的最小
+电路（提示：$x\oplus y=(x\wedge\neg y)\vee(\neg x\wedge y)$）。
+\item 证明异或满足：$a\oplus b\oplus b=a$，并用它解释例题 1.2 中 Toffoli 门以自身
+为逆的原因。
+\item 设概率幅 $A_1=\frac{1}{2}$、$A_2=\frac{1}{2}$，求量子干涉概率与经典概率之差；
+再取 $A_1=\frac{1}{2}$、$A_2=-\frac{1}{2}$ 重复计算，并解释结果的物理含义。
+\item 若某量子比特被测量时以 $25\%$ 概率给出 $0$，以 $75\%$ 概率给出 $1$，写出一种
+可能的 $\alpha,\beta$（提示：$\alpha$ 可取 $\frac12$）。
+\item 估算：输入规模 $n=30$ 时，$n^{10}$ 与 $2^{n/2}$ 哪个更大？$n=100$ 时呢？
+\item 查阅资料，说明 2019 年 Google “量子优越性”实验解决的问题，以及它为什么被
+选作演示问题。
+\item （思考题）Landauer 原理说擦除信息要耗能，但“测量”并不耗散能量。想想为什么
+测量与擦除不同？（提示：测量前状态未知、测量后状态已知但随机。）
+\end{enumerate}

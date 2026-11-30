@@ -1,0 +1,224 @@
+% ======================================================================
+% 附录 B：Qiskit 仿真实验指南
+% ======================================================================
+\chapter{Qiskit 仿真实验指南}
+
+“纸上得来终觉浅”。本附录用开源量子计算框架 \textbf{Qiskit}（Python）把正文中的几个
+核心概念变成可以亲手运行的实验。所有代码都可以在本地或免费的 IBM Quantum 云平台上
+运行。图 B.1--B.4 中的电路图与正文第 5 章的 quantikz 记号一致。
+
+\section{环境准备}
+
+安装 Qiskit 及其模拟器后端（建议 Python 3.9+）：
+
+\begin{lstlisting}[language=bash,caption={安装 Qiskit}]
+pip install qiskit qiskit-aer matplotlib
+\end{lstlisting}
+
+若不方便本地安装，也可以直接使用 IBM Quantum 网页版（quantum.ibm.com）的在线
+Jupyter 环境。本附录代码在 Qiskit 0.46 与 1.x 上均可运行；1.x 版本中
+\texttt{qiskit-aer} 是独立安装的模拟器包。
+
+\begin{table}[htbp]
+\centering
+\caption{Qiskit 常用对象速查}
+\label{tab:appB-qiskit}
+\begin{tabular}{@{}ll@{}}
+\toprule
+语句 & 作用 \\
+\midrule
+\texttt{QuantumCircuit(n, m)} & 建 $n$ 个量子比特、$m$ 个经典比特的电路 \\
+\texttt{qc.h(0); qc.x(1); qc.z(2)} & 对指定比特施加 H/X/Z 门 \\
+\texttt{qc.cx(0,1); qc.cz(0,1)} & 受控非门 / 受控 Z 门（0 为控制，1 为目标） \\
+\texttt{qc.measure([0,1],[0,1])} & 把量子比特 0,1 测量到经典比特 0,1 \\
+\texttt{Aer.get\_backend('aer\_simulator')} & 理想模拟器 \\
+\texttt{sim.run(qc, shots=1024)} & 运行电路 1024 次 \\
+\texttt{job.result().get\_counts(qc)} & 统计测量结果 \\
+\texttt{plot\_histogram(counts)} & 画统计直方图 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{实验一：制备叠加态 $\ket{+}$}
+
+第一个实验制备 $\ket{+}=\frac1{\sqrt2}(\ket0+\ket1)$ 并测量：预期 $0$ 与 $1$ 各占
+约一半。
+
+\begin{lstlisting}[language=Python,caption={制备并测量叠加态}]
+from qiskit import QuantumCircuit
+from qiskit_aer import Aer
+from qiskit.visualization import plot_histogram
+
+qc = QuantumCircuit(1, 1)
+qc.h(0)                  # H|0> = |+>
+qc.measure(0, 0)
+
+sim = Aer.get_backend('aer_simulator')
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)            # 期望近似 {'0': 512, '1': 512}
+plot_histogram(counts)
+\end{lstlisting}
+
+测量统计的波动符合二项分布（第 2 章例 2.10）：次数标准差约为
+$\sqrt{1024\times\frac12\times\frac12}=16$，所以单次运行看到 $496/528$ 之类的
+分裂完全正常。
+
+\section{实验二：贝尔态的量子关联}
+
+制备 $\ket{\Phi^+}=\frac1{\sqrt2}(\ket{00}+\ket{11})$，对两个比特分别测量：
+
+\begin{lstlisting}[language=Python,caption={贝尔态制备与测量}]
+from qiskit import QuantumCircuit
+from qiskit_aer import Aer
+
+qc = QuantumCircuit(2, 2)
+qc.h(0)                  # 叠加
+qc.cx(0, 1)              # CNOT -> 纠缠
+qc.measure([0, 1], [0, 1])
+
+sim = Aer.get_backend('aer_simulator')
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)            # 期望只有 '00' 与 '11'，各约 512 次
+\end{lstlisting}
+
+\begin{figure}[htbp]
+\centering
+\begin{quantikz}
+\lstick{\ket{0}} & \gate{\Hh} & \ctrl{1} & \meter{} & \cw \\
+\lstick{\ket{0}} & \qw        & \targ{}  & \meter{} & \cw
+\end{quantikz}
+\caption{实验二的电路：H 加 CNOT 制备贝尔态 $\ket{\Phi^+}$，随后两比特各自测量。
+两个测量结果总是相同（00 或 11），但单独看每个比特都是完全随机的——这正是第 4 章
+“纠缠”的统计特征。}
+\label{fig:appB-bell}
+\end{figure}
+
+请特别观察：\emph{从不会}出现 $01$ 或 $10$。若把 $cx(0,1)$ 删去，四个结果将
+等概率出现——一次对比实验胜过千言万语。
+
+\section{实验三：单比特干涉}
+
+第 1 章强调“先加概率幅、再取模方”。下面的电路实现
+$\Hh\,\Rz{\varphi}\,\Hh\ket0$，理论计算（第 5 章）给出测得 $0$ 的概率
+$\cos^2\frac{\varphi}{2}$：
+
+\begin{lstlisting}[language=Python,caption={Mach--Zehnder 型单比特干涉}]
+import math
+from qiskit import QuantumCircuit
+from qiskit_aer import Aer
+
+qc = QuantumCircuit(1, 1)
+qc.h(0)
+qc.rz(math.pi, 0)        # phi = pi：两臂相位完全相反
+qc.h(0)
+qc.measure(0, 0)
+
+sim = Aer.get_backend('aer_simulator')
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)            # 期望 {'1': 1024}，'0' 被完全干涉相消
+\end{lstlisting}
+
+把 \texttt{math.pi} 换成 $0$ 或 $\pi/2$，观察输出如何连续变化：
+$P(0)=\cos^2(\varphi/2)$。
+
+\section{实验四：Deutsch 算法}
+
+实现第 6 章例 6.1 的 Deutsch 算法：黑箱为 $f(x)=x$（平衡函数），预期以概率 1
+输出 $1$。
+
+\begin{lstlisting}[language=Python,caption={Deutsch 算法（黑箱 f(x)=x）}]
+from qiskit import QuantumCircuit
+from qiskit_aer import Aer
+
+qc = QuantumCircuit(2, 1)
+qc.x(1)                  # 目标比特置 |1>，再经 H 得到 |->
+qc.h([0, 1])
+qc.cx(0, 1)              # 黑箱 U_f：f(x)=x，实现 |x>|y> -> |x>|y xor f(x)>
+qc.h(0)
+qc.measure(0, 0)
+
+sim = Aer.get_backend('aer_simulator')
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)            # 期望 {'1': 1024}：f 是平衡函数
+\end{lstlisting}
+
+练习：把黑箱换成 \texttt{qc.i(0)}（$f(x)=0$，恒常）或 \texttt{qc.x(1)}
+（$f(x)=1$，恒常），输出应变为 $0$。一个比特编码答案、一次询问读出答案，
+这就是第 6 章的“量子并行性 + 干涉”。
+
+\section{实验五：Grover 搜索}
+
+在 $N=8$ 个元素中搜索标记元素 $101$。第 9 章给出最优迭代次数
+$k\approx\frac\pi4\sqrt8\approx2$：
+
+\begin{lstlisting}[language=Python,caption={三比特 Grover 搜索（标记 101）}]
+from qiskit import QuantumCircuit
+from qiskit_aer import Aer
+
+n = 3
+qc = QuantumCircuit(n, n)
+qc.h(range(n))                       # 均匀叠加
+
+def oracle(qc):
+    """把 |101> 的相位翻转 -1（其余不变）"""
+    qc.x(1)                           # 101 -> 111
+    qc.h(2)
+    qc.mcx([0, 1], 2)                 # 三比特受控 Z（在 111 上取 -1）
+    qc.h(2)
+    qc.x(1)
+
+def diffusion(qc):
+    """扩散算子 2|s><s| - I = H X (2|0><0|-I) X H"""
+    qc.h(range(n))
+    qc.x(range(n))
+    qc.h(2)
+    qc.mcx([0, 1], 2)
+    qc.h(2)
+    qc.x(range(n))
+    qc.h(range(n))
+
+for _ in range(2):                    # 迭代 2 次
+    oracle(qc)
+    diffusion(qc)
+
+qc.measure(range(n), range(n))
+sim = Aer.get_backend('aer_simulator')
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)                         # 期望 '101' 的概率约 94.5%
+\end{lstlisting}
+
+理论预测成功概率 $\sin^2\bigl((2k+1)\theta\bigr)$ 取 $k=2$、
+$\sin\theta=\sqrt{1/8}$ 时约为 $94.5\%$。请对照你的运行结果，并试试把迭代次数改成
+1 或 3，观察概率如何随 $k$ 变化——这就是第 9 章图 9.x 中“旋转过头”的现象。
+
+\section{在真实量子硬件上运行}
+
+模拟器验证无误后，可以把电路提交到真实设备：
+
+\begin{lstlisting}[language=Python,caption={提交到 IBM Quantum 真实后端}]
+from qiskit_ibm_runtime import QiskitRuntimeService
+
+service = QiskitRuntimeService(channel="ibm_quantum")
+backend = service.least_busy(simulator=False, min_num_qubits=3)
+print("backend:", backend.name)
+
+job = backend.run(qc, shots=1024)      # qc 为上面任一电路
+counts = job.result().get_counts()
+print(counts)
+\end{lstlisting}
+
+真实硬件的测量结果会与理想值有偏差（第 12 章的噪声与保真度概念），把
+\texttt{counts} 与模拟器结果对照，就能直观体会“噪声如何侵蚀干涉”。
+
+\section*{实验作业}
+
+\begin{enumerate}[label=作业 B.\arabic*]
+\item 改写实验三，取 $\varphi\in\{0,\pi/4,\pi/2,3\pi/4,\pi\}$ 各跑 1024 次，把
+$P(0)$ 随 $\varphi$ 的曲线与 $\cos^2(\varphi/2)$ 画在同一张图。
+\item 实现 Bernstein--Vazirani 算法（第 6 章），秘密串取 $s=1101$，验证一次询问
+即可恢复。
+\item 实现第 4 章量子隐形传态电路，把 $\ket{\psi}=\Rz{\pi/3}\ket0$ 从比特 0 传送到
+比特 2，比较传送前后比特 2 的测量统计。
+\item （进阶）用 Qiskit 模拟第 13 章 BB84 协议的量子部分：Alice 随机制备、Bob 随机
+测量，验证同基比特一致、不同基比特随机。
+\end{enumerate}

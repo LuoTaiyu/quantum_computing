@@ -1,0 +1,237 @@
+% ======================================================================
+%  量子计算：理论、方法与应用 —— 全书公共导言区（所有章节共享）
+%  说明：本文件只定义宏包、宏与样式，不含任何正文。各章文件一律
+%  \input{preamble}（由 main.tex 完成），章节文件中【不要】再加载宏包。
+% ======================================================================
+
+% ---------- 基础宏包 ----------
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+\usepackage{geometry}
+\geometry{a4paper,top=2.6cm,bottom=2.8cm,left=2.8cm,right=2.6cm,headheight=14pt,footskip=1.2cm}
+
+% ---------- 颜色 ----------
+\usepackage[dvipsnames,table]{xcolor}
+\definecolor{qblue}{RGB}{21,80,140}      % 主色：定理、例题、超链接主色
+\definecolor{qdeep}{RGB}{0,51,102}       % 深蓝
+\definecolor{qgreen}{RGB}{0,110,70}      % 思维方法框
+\definecolor{qorange}{RGB}{200,105,0}    % 注意/警示框
+\definecolor{qred}{RGB}{176,24,24}       % 强调/警示曲线
+\definecolor{qgray}{RGB}{90,90,90}
+\definecolor{qbg}{RGB}{242,247,252}      % 浅蓝底
+\definecolor{qbg2}{RGB}{244,250,246}     % 浅绿底
+\definecolor{qbg3}{RGB}{253,246,235}     % 浅橙底
+
+% ---------- 常用数学宏（全书统一记号，务必使用！）----------
+% 注意：本块必须在 quantikz 之前定义，因为 quantikz 用 \providecommand
+% 预定义了 \ket 等，先定义可确保本书的统一记号不被覆盖。
+% Dirac 记号（带 \ensuremath，可在文本模式如 quantikz 的 \lstick 中直接使用）
+\newcommand{\ket}[1]{\ensuremath{\left|#1\right\rangle}}
+\newcommand{\bra}[1]{\ensuremath{\left\langle #1\right|}}
+\newcommand{\braket}[2]{\ensuremath{\left\langle #1\middle|#2\right\rangle}}
+\newcommand{\ip}[2]{\ensuremath{\left\langle #1\,,\, #2\right\rangle}}      % 泛内积 <a,b>
+\newcommand{\op}[2]{\ensuremath{\ket{#1}\!\bra{#2}}}                        % 外积 |a><b|
+\newcommand{\proj}[1]{\ensuremath{\op{#1}{#1}}}                             % 投影算符 |a><a|
+\newcommand{\avg}[1]{\ensuremath{\left\langle #1\right\rangle}}             % 期望值
+\newcommand{\norm}[1]{\ensuremath{\left\lVert #1\right\rVert}}
+\newcommand{\abs}[1]{\ensuremath{\left\lvert #1\right\rvert}}
+% 常用运算
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Span}{\operatorname{span}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\CNOT}{\operatorname{CNOT}}
+\newcommand{\adj}[1]{#1^{\dagger}}                             % 共轭转置
+\newcommand{\conj}[1]{#1^{*}}                                  % 复共轭
+\newcommand{\transp}[1]{#1^{\mathsf{T}}}                       % 转置
+\newcommand{\ot}{\otimes}                                      % 张量积
+\newcommand{\dd}{\,\mathrm{d}}                                 % 微分 d
+\newcommand{\e}{\mathrm{e}}                                    % 自然常数
+\newcommand{\im}{\mathrm{i}}                                   % 虚数单位
+\newcommand{\half}{\tfrac{1}{2}}
+\newcommand{\bigO}[1]{\mathcal{O}\!\left(#1\right)}
+\newcommand{\OO}{\mathcal{O}}
+% 数集
+\newcommand{\CC}{\mathbb{C}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\FF}{\mathbb{F}}                                   % 有限域/一般域
+% 单位矩阵、希尔伯特空间等
+\newcommand{\Id}{\mathbb{I}}
+\newcommand{\calH}{\mathcal{H}}
+\newcommand{\calF}{\mathscr{F}}
+% 泡利门与常用门
+\newcommand{\X}{\mathsf{X}}
+\newcommand{\Y}{\mathsf{Y}}
+\newcommand{\Z}{\mathsf{Z}}
+\newcommand{\Hh}{\mathsf{H}}
+\newcommand{\Rz}[1]{R_z\!\left(#1\right)}
+\newcommand{\Ry}[1]{R_y\!\left(#1\right)}
+\newcommand{\Rx}[1]{R_x\!\left(#1\right)}
+% 概率
+\newcommand{\Prb}{\Pr}
+\newcommand{\Exp}[1]{\mathbb{E}\left[#1\right]}
+\newcommand{\Var}[1]{\operatorname{Var}\!\left[#1\right]}
+% 其他
+\newcommand{\wN}{\omega_N}                                    % 单位根
+\newcommand{\pmat}[1]{\begin{pmatrix}#1\end{pmatrix}}          % 小矩阵
+\newcommand{\ketbra}[2]{\op{#1}{#2}}
+\newcommand{\qC}{\mathbf{C}}                                   % 受控门记号（电路）
+\newcommand{\qT}{\mathbf{T}}                                   % 目标记号（电路）
+
+% ---------- 绘图 ----------
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing,3d}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage{quantikz}          % 量子电路图（其 \providecommand 的 \ket 等已被上面覆盖）
+
+% ---------- 盒子（例题 / 思维方法 / 注意 / 学习目标 / 本章小结）----------
+\usepackage[most]{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% 例题盒子：正文中写作
+%   \begin{qexample}{例名}
+%     题目内容……
+%     \sikao{先分析思路……}
+%     \jiexi 解答内容……
+%     \pingzhu{补充说明……}
+%   \end{qexample}
+\newcounter{qexample}[chapter]
+\newtcolorbox{qexample}[1]{enhanced,breakable,colback=white,colframe=qblue,
+  boxrule=1pt,arc=1.5mm,left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,
+  title={\refstepcounter{qexample}例题~\thechapter.\arabic{qexample}\enspace #1},
+  coltitle=white,colbacktitle=qblue,fonttitle=\bfseries,
+  attach title to upper={\par\vspace{2mm}}}
+
+% 思维方法盒子
+\newtcolorbox{qmethod}[1]{enhanced,breakable,colback=qbg2,colframe=qgreen,
+  boxrule=1pt,arc=1.5mm,left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,
+  title={思维方法\enspace #1},coltitle=white,colbacktitle=qgreen,fonttitle=\bfseries,
+  attach title to upper={\par\vspace{2mm}}}
+
+% 注意 / 提醒盒子
+\newtcolorbox{qnotice}[1]{enhanced,breakable,colback=qbg3,colframe=qorange,
+  boxrule=1pt,arc=1.5mm,left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,
+  title={#1},coltitle=white,colbacktitle=qorange,fonttitle=\bfseries,
+  attach title to upper={\par\vspace{2mm}}}
+
+% 每章开头的“学习目标”盒子
+\newtcolorbox{goals}{enhanced,breakable,colback=qbg,colframe=qblue,
+  boxrule=0.8pt,arc=1.5mm,left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,
+  title={学习目标},coltitle=white,colbacktitle=qblue,fonttitle=\bfseries,
+  attach title to upper={\par\vspace{2mm}}}
+
+% 章末“本章小结”盒子
+\newtcolorbox{qsummary}{enhanced,breakable,colback=qbg,colframe=qdeep,
+  boxrule=0.8pt,arc=1.5mm,left=2.5mm,right=2.5mm,top=1.5mm,bottom=1.5mm,
+  title={本章小结},coltitle=white,colbacktitle=qdeep,fonttitle=\bfseries,
+  attach title to upper={\par\vspace{2mm}}}
+
+% 例题内的三个结构命令
+\newcommand{\sikao}[1]{\par\medskip\noindent\textbf{\color{qgreen}【思路分析】}~#1\par\smallskip}
+\newcommand{\jiexi}{\par\medskip\noindent\textbf{\color{qblue}【解析】}\par\smallskip}
+\newcommand{\pingzhu}[1]{\par\medskip\noindent\textbf{\color{qorange}【评注】}~#1\par}
+
+% ---------- 表格 ----------
+\usepackage{booktabs,array,tabularx,multirow,longtable,colortbl,caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+
+% ---------- 其他常用宏包 ----------
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=2.2em}
+\usepackage{siunitx}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{cancel}        % 用于推导中“约去”记号 \cancel
+\usepackage{mathrsfs}      % \mathscr 花体
+
+% ---------- 超链接与交叉引用（须放最后附近）----------
+\usepackage{hyperref}
+\hypersetup{hidelinks,bookmarksnumbered=true,unicode=true,
+  pdftitle={量子计算：理论、方法与应用},
+  pdfsubject={从高中基础到现代量子算法的循序渐进教材}}
+% 让含 \left/\right 的自定义宏在 PDF 书签与文本上下文（如章节标题）中安全降级，
+% 避免 \pdfstringdef 展开时出错。章节标题中可放心使用这些宏。
+\pdfstringdefDisableCommands{%
+  \def\ket#1{|#1\rangle}%
+  \def\bra#1{\langle#1|}%
+  \def\braket#1#2{\langle#1|#2\rangle}%
+  \def\op#1#2{|#1\rangle\langle#2|}%
+  \def\proj#1{|#1\rangle\langle#1|}%
+  \def\avg#1{\langle#1\rangle}%
+  \def\norm#1{\Vert#1\Vert}%
+  \def\abs#1{|#1|}%
+  \def\bigO#1{O(#1)}%
+  \def\OO{O}%
+  \def\ot{\ensuremath{\otimes}}%
+  \def\X{X}\def\Y{Y}\def\Z{Z}\def\Hh{H}%
+  \def\Rz#1{Rz(#1)}\def\Ry#1{Ry(#1)}\def\Rx#1{Rx(#1)}%
+}
+\usepackage{cleveref}
+\crefname{equation}{公式}{公式}
+\Crefname{equation}{公式}{公式}
+\crefname{definition}{定义}{定义}
+\Crefname{definition}{定义}{定义}
+\crefname{theorem}{定理}{定理}
+\Crefname{theorem}{定理}{定理}
+\crefname{lemma}{引理}{引理}
+\Crefname{lemma}{引理}{引理}
+\crefname{corollary}{推论}{推论}
+\Crefname{corollary}{推论}{推论}
+\crefname{proposition}{命题}{命题}
+\Crefname{proposition}{命题}{命题}
+\crefname{axiom}{公设}{公设}
+\Crefname{axiom}{公设}{公设}
+\crefname{remark}{注}{注}
+\Crefname{remark}{注}{注}
+\crefname{appendix}{附录}{附录}
+\Crefname{appendix}{附录}{附录}
+\crefname{figure}{图}{图}
+\Crefname{figure}{图}{图}
+\crefname{table}{表}{表}
+\Crefname{table}{表}{表}
+\crefname{chapter}{章}{章}
+\Crefname{chapter}{章}{章}
+\crefname{section}{节}{节}
+\Crefname{section}{节}{节}
+
+% ---------- 定理类环境 ----------
+\newtheoremstyle{qthm}{0.7em}{0.7em}{}{}{\bfseries\color{qblue}}{}{0.5em}{}
+\newtheoremstyle{qdef}{0.7em}{0.7em}{}{}{\bfseries\color{qdeep}}{}{0.5em}{}
+\newtheoremstyle{qrem}{0.7em}{0.7em}{}{}{\bfseries\color{qgray}}{}{0.5em}{}
+\theoremstyle{qthm}
+\newtheorem{theorem}{定理}[chapter]
+\newtheorem{lemma}[theorem]{引理}
+\newtheorem{corollary}[theorem]{推论}
+\newtheorem{proposition}[theorem]{命题}
+\newtheorem{axiom}[theorem]{公设}
+\theoremstyle{qdef}
+\newtheorem{definition}{定义}[chapter]
+\theoremstyle{qrem}
+\newtheorem{remark}{注}[chapter]
+
+% ---------- 页码页眉 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\small\itshape\leftmark}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+
+% 允许公式跨页断行（推导较长时自动处理）
+\allowdisplaybreaks[1]
+% 中文混排公式时给断行更多容忍度，减少 overfull 警告
+\emergencystretch=2.5em
+
+% 代码环境样式
+\lstset{basicstyle=\small\ttfamily,breaklines=true,frame=single,
+  rulecolor=\color{qgray!60},backgroundcolor=\color{white},
+  keywordstyle=\color{qblue}\bfseries,commentstyle=\color{qgreen},
+  stringstyle=\color{qorange},numbers=left,numberstyle=\tiny\color{qgray},
+  showstringspaces=false,columns=fullflexible,extendedchars=true}
+
+% 图形搜索路径
+\graphicspath{{figures/}}
