@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 9 · Qiskit 仿真实验指南</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 9 · Qiskit 仿真实验指南</span>
+  <span class="labbadge">教材附录 B</span>
+</header>
+
+<main>
+  <h1>Qiskit 仿真实验指南</h1>
+  <p>网页演示之外，你还可以在 Python 中亲手运行量子电路。以下代码与教材附录 B 一致，
+  使用开源框架 <b>Qiskit</b>。安装：<code>pip install qiskit qiskit-aer matplotlib</code>；
+  也可直接使用 IBM Quantum 网页版（quantum.ibm.com）的在线 Jupyter 环境。</p>
+
+  <h2>实验一：制备叠加态并测量</h2>
+  <p>制备 |+⟩ 并测量 1024 次，预期 0 与 1 各约一半（波动符合二项分布，标准差 ≈ √(1024×½×½)=16）。</p>
+<pre class="code"><span class="cm"># 叠加态：H|0⟩ = |+⟩</span>
+<span class="kw">from</span> qiskit <span class="kw">import</span> QuantumCircuit
+<span class="kw">from</span> qiskit_aer <span class="kw">import</span> Aer
+qc = QuantumCircuit(1, 1)
+qc.h(0)
+qc.measure(0, 0)
+sim = Aer.get_backend(<span class="kw">'</span>aer_simulator<span class="kw">'</span>)
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)   <span class="cm"># 期望近似 {'0': 512, '1': 512}</span></pre>
+
+  <h2>实验二：贝尔态的量子关联</h2>
+  <p>H + CNOT 制备 |Φ⁺⟩。测量结果<b>只会</b>是 00 或 11，且各约一半——单独看每个比特都随机，
+  联合看永远一致，这就是纠缠的统计特征。</p>
+<pre class="code">qc = QuantumCircuit(2, 2)
+qc.h(0)
+qc.cx(0, 1)          <span class="cm"># CNOT：|x⟩|y⟩ → |x⟩|y⊕x⟩</span>
+qc.measure([0, 1], [0, 1])
+sim = Aer.get_backend(<span class="kw">'</span>aer_simulator<span class="kw">'</span>)
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)   <span class="cm"># 只有 '00' 与 '11'，各约 512 次；绝无 '01'/'10'</span></pre>
+
+  <h2>实验三：单比特干涉（Mach–Zehnder 型）</h2>
+  <p>电路 H → Rz(φ) → H 实现两臂干涉：测得 0 的概率为 cos²(φ/2)。φ=π 时完全相消，
+  输出必为 1。请把 φ 换成 0、π/2 等值对比（教材第 1 章干涉原理的电路版）。</p>
+<pre class="code"><span class="kw">import</span> math
+qc = QuantumCircuit(1, 1)
+qc.h(0)
+qc.rz(math.pi, 0)    <span class="cm"># φ = π：两臂完全反相</span>
+qc.h(0)
+qc.measure(0, 0)
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)   <span class="cm"># 期望 {'1': 1024}，'0' 被完全干涉相消</span></pre>
+
+  <h2>实验四：Deutsch 算法（黑箱 f(x)=x）</h2>
+  <p>目标比特放 |−⟩ 制造相位反冲，一次询问判定 f 是平衡函数（输出 1）。把黑箱换成
+  <code>qc.i(0)</code>（恒常）再看输出如何变成 0。</p>
+<pre class="code">qc = QuantumCircuit(2, 1)
+qc.x(1)              <span class="cm"># 目标比特 |1⟩ →（过 H）→ |−⟩</span>
+qc.h([0, 1])
+qc.cx(0, 1)          <span class="cm"># 黑箱 U_f：f(x)=x</span>
+qc.h(0)
+qc.measure(0, 0)
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)   <span class="cm"># 期望 {'1': 1024} → f 是平衡函数</span></pre>
+
+  <h2>实验五：三比特 Grover 搜索（标记 101）</h2>
+  <p>N=8、M=1，最优迭代次数 k≈(π/4)√8≈2，理论成功概率 sin²(5θ)≈94.5%（θ=arcsin(1/√8)）。
+  与网页实验 6 的几何演示对照观察。</p>
+<pre class="code">n = 3
+qc = QuantumCircuit(n, n)
+qc.h(range(n))
+<span class="kw">def</span> oracle(qc):
+    qc.x(1); qc.h(2)                  <span class="cm"># 101 → 111</span>
+    qc.mcx([0, 1], 2)                 <span class="cm"># 三比特受控 Z：|111⟩ 相位 −1</span>
+    qc.h(2); qc.x(1)
+<span class="kw">def</span> diffusion(qc):
+    qc.h(range(n)); qc.x(range(n))
+    qc.h(2); qc.mcx([0, 1], 2); qc.h(2)
+    qc.x(range(n)); qc.h(range(n))
+<span class="kw">for</span> _ <span class="kw">in</span> range(2):
+    oracle(qc); diffusion(qc)
+qc.measure(range(n), range(n))
+counts = sim.run(qc, shots=1024).result().get_counts(qc)
+print(counts)   <span class="cm"># '101' 概率约 94.5%</span></pre>
+
+  <h2>在真实量子硬件上运行</h2>
+  <p>模拟器验证无误后，可以把同一个电路提交到 IBM Quantum 的真实超导设备：</p>
+<pre class="code"><span class="kw">from</span> qiskit_ibm_runtime <span class="kw">import</span> QiskitRuntimeService
+service = QiskitRuntimeService(channel=<span class="kw">"</span>ibm_quantum<span class="kw">"</span>)
+backend = service.least_busy(simulator=<span class="kw">False</span>, min_num_qubits=3)
+job = backend.run(qc, shots=1024)
+print(job.result().get_counts())   <span class="cm"># 对照模拟器结果，观察真实噪声的影响</span></pre>
+
+  <div class="method">
+    <b>作业（对应教材附录 B）</b>：① 画 P(0) 随 φ 的曲线并与 cos²(φ/2) 对比；
+    ② 实现 Bernstein–Vazirani 算法（秘密串 s=1101）；③ 实现量子隐形传态电路；
+    ④ 用 Qiskit 模拟 BB84 的量子部分（对应网页实验 8）。
+  </div>
+</main>
+
+</body>
+</html>

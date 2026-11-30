@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 8 · BB84 量子密钥分发</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 8 · BB84 量子密钥分发</span>
+  <span class="labbadge">教材 §13.2</span>
+</header>
+
+<main>
+  <h1>BB84：让窃听者无处藏身</h1>
+  <p>Alice 用两组基（Z 基：|0⟩,|1⟩；X 基：|+⟩,|−⟩）随机编码比特发给 Bob；Bob 随机选基
+  测量。事后公开基序列，保留同基比特作为密钥。若窃听者 Eve 拦截-重发，她只有一半概率
+  选对基；选错时她发出的态在 Bob 的基下测量有一半概率出错——于是密钥中会混入
+  <b>约 25% 的误码</b>。Alice 与 Bob 抽样核对就能发现她。</p>
+
+  <div class="card">
+    <div class="ctrl-row">
+      <label>比特数 N</label>
+      <select id="nsel">
+        <option value="24">24</option>
+        <option value="40" selected>40</option>
+        <option value="60">60</option>
+      </select>
+      <label>窃听者 Eve</label>
+      <select id="eve">
+        <option value="off">关闭（安全信道）</option>
+        <option value="on" selected>拦截-重发</option>
+      </select>
+      <button class="primary" id="run">运行协议</button>
+      <button id="run100">运行 100 次统计误码率</button>
+    </div>
+
+    <h3>协议过程</h3>
+    <div id="grid"></div>
+    <div id="legend" class="figure-caption"></div>
+
+    <h3>结果</h3>
+    <div id="result" class="ketbox" style="white-space:normal;"></div>
+    <canvas id="bars" width="420" height="190" class="plot" style="display:none;"></canvas>
+    <div class="tip" id="conclusion"></div>
+  </div>
+
+  <table class="data">
+    <tr><th>窃听策略</th><th>Eve 选对基概率</th><th>选错基时引入误码</th><th>总误码率</th><th>能否被发现</th></tr>
+    <tr><td>拦截-重发</td><td>1/2</td><td>1/2</td><td>1/2 × 1/2 = 25%</td><td>抽样即暴露</td></tr>
+  </table>
+
+  <div class="method">
+    <b>思维方法 · 把窃听者的操作纳入噪声预算</b>（教材 §13.2）：安全论证的模板是——
+    任何窃听行为都等价于在信道上引入扰动；Alice 与 Bob 不需要“抓现行”，只需要估计
+    误码率：低于阈值 → 用经典后处理（信息调和 + 隐私放大）提取安全密钥；
+    高于阈值 → 放弃本次分发。窃听者无论多聪明，都逃不出量子力学对“测量必然扰动”的约束。
+  </div>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+const N_SEL = document.getElementById('nsel');
+const EVE_SEL = document.getElementById('eve');
+
+/* 一次协议运行 */
+function runBB84(N, eveOn) {
+  const aliceBit = [], aliceBasis = [], bobBasis = [], bobBit = [], sameBasis = [];
+  const eveBasis = [], eveBit = [];
+  for (let i = 0; i < N; i++) {
+    aliceBit.push(Math.random() < 0.5 ? 0 : 1);
+    aliceBasis.push(Math.random() < 0.5 ? 'Z' : 'X');
+    /* 信道上的态：无 Eve 时 = Alice 态；有 Eve 时 = Eve 重发态 */
+    let sentBasis = aliceBasis[i], sentBit = aliceBit[i];
+    if (eveOn) {
+      const eb = Math.random() < 0.5 ? 'Z' : 'X';
+      eveBasis.push(eb);
+      const er = eb === aliceBasis[i] ? aliceBit[i] : (Math.random() < 0.5 ? 0 : 1);
+      eveBit.push(er);
+      sentBasis = eb; sentBit = er;
+    }
+    bobBasis.push(Math.random() < 0.5 ? 'Z' : 'X');
+    const br = bobBasis[i] === sentBasis ? sentBit : (Math.random() < 0.5 ? 0 : 1);
+    bobBit.push(br);
+    sameBasis.push(bobBasis[i] === aliceBasis[i]);
+  }
+  /* 筛选同基比特 */
+  const kept = [];
+  for (let i = 0; i < N; i++) if (sameBasis[i]) kept.push(i);
+  const sampleSize = Math.min(8, kept.length);
+  let errors = 0;
+  for (let k = 0; k < sampleSize; k++) {
+    if (bobBit[kept[k]] !== aliceBit[kept[k]]) errors++;
+  }
+  return {
+    aliceBit, aliceBasis, bobBasis, bobBit, sameBasis, kept,
+    eveOn, eveBasis, eveBit,
+    errorRate: errors / sampleSize, sampleSize, errors,
+  };
+}
+
+/* 渲染一次运行 */
+const grid = document.getElementById('grid');
+function renderRun(r) {
+  grid.innerHTML = '';
+  const perRow = Math.min(20, r.aliceBit.length);
+  const cols = Math.ceil(r.aliceBit.length / perRow);
+  for (let c = 0; c < cols; c++) {
+    const row = document.createElement('div');
+    row.className = 'ctrl-row';
+    row.style.gap = '3px';
+    for (let j = 0; j < perRow; j++) {
+      const i = c * perRow + j;
+      if (i >= r.aliceBit.length) break;
+      const cell = document.createElement('span');
+      cell.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;' +
+        'width:30px;border:1px solid var(--line);border-radius:5px;padding:2px 0;' +
+        'font-family:Consolas,monospace;font-size:12px;';
+      if (r.sameBasis[i]) {
+        cell.style.background = 'var(--qbg2)';
+        cell.style.borderColor = 'var(--qgreen)';
+      }
+      const errBit = r.sameBasis[i] && r.bobBit[i] !== r.aliceBit[i];
+      cell.innerHTML =
+        '<span style="color:' + (errBit ? 'var(--qred)' : 'var(--qblue)') + '">' +
+        r.aliceBit[i] + '</span><span style="color:var(--qgray);font-size:10.5px;">' +
+        r.aliceBasis[i] + '/' + r.bobBasis[i] + (r.eveOn ? '/' + r.eveBasis[i] : '') + '</span>';
+      row.appendChild(cell);
+    }
+    grid.appendChild(row);
+  }
+  document.getElementById('legend').innerHTML =
+    '每个格子：<b>上</b> = Alice 发送值，<b>下</b> = 基序列（Alice/Bob' +
+    (r.eveOn ? '/Eve' : '') + '）；<span style="color:var(--qgreen)">绿框</span> = 双方同基（保留为密钥候选），' +
+    '<span style="color:var(--qred)">红字</span> = 抽样中发现的误码。';
+
+  const res = document.getElementById('result');
+  const keptBits = r.kept.map(i => r.aliceBit[i]).join(' ');
+  res.innerHTML =
+    '保留比特数：<b>' + r.kept.length + '</b> / ' + r.aliceBit.length +
+    '（约一半，符合同基概率 1/2）<br>' +
+    '密钥候选（Alice 值）：<span style="font-family:Consolas,monospace;">' + keptBits + '</span><br>' +
+    '抽样 ' + r.sampleSize + ' 个比特公开核对，发现误码 <b>' + r.errors + '</b> 个，' +
+    '误码率 <b>' + UI.pct(r.errorRate) + '</b>';
+  const concl = document.getElementById('conclusion');
+  if (r.eveOn) {
+    concl.innerHTML = r.errorRate > 0.1
+      ? '⚠ 误码率远超安全阈值：<b>检测到窃听者</b>！丢弃本次密钥。拦截-重发的理论误码率正是 25%，与抽样结果吻合。'
+      : '误码率偏低。注意：抽样越少越可能漏检。提高抽样数（或重新运行），Eve 的 25% 误码率总会暴露。';
+  } else {
+    concl.innerHTML = '✓ 无误码：双方获得一致的密钥候选。真实系统再经过信息调和与隐私放大，即可得到安全的共享密钥。';
+  }
+}
+
+document.getElementById('run').addEventListener('click', () => {
+  const N = +N_SEL.value;
+  const eveOn = EVE_SEL.value === 'on';
+  renderRun(runBB84(N, eveOn));
+  document.getElementById('bars').style.display = 'none';
+});
+document.getElementById('run100').addEventListener('click', () => {
+  const N = +N_SEL.value;
+  const eveOn = EVE_SEL.value === 'on';
+  const rates = [];
+  for (let t = 0; t < 100; t++) rates.push(runBB84(N, eveOn).errorRate);
+  const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
+  const bins = [0, 0.05, 0.15, 0.25, 0.35, 0.5, 0.75, 1.01];
+  const labels = ['0', '≈0', '0.05–0.15', '0.15–0.25', '0.25–0.35', '0.35–0.5', '>0.5'];
+  const hist = new Array(labels.length).fill(0);
+  for (const r of rates) {
+    for (let b = 1; b < bins.length; b++) {
+      if (r < bins[b]) { hist[b - 1]++; break; }
+    }
+  }
+  const cv = document.getElementById('bars');
+  cv.style.display = '';
+  UI.drawBars(cv, labels, hist.map(h => h / 100), { width: 520 });
+  document.getElementById('result').innerHTML =
+    '100 次运行（N=' + N + '，Eve：' + (eveOn ? '拦截-重发' : '关闭') + '）的抽样误码率分布直方图。' +
+    (eveOn ? '平均误码率 <b>' + UI.pct(avg) + '</b> —— 集中在 25% 附近。' :
+      '全部为 0 —— 无窃听时密钥完全一致。');
+});
+
+renderRun(runBB84(+N_SEL.value, true));
+</script>
+</body>
+</html>

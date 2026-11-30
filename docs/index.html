@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>量子计算：理论、方法与应用 —— 配套教学实验</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="./">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>《量子计算：理论、方法与应用》配套网页</span>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>量子计算：理论、方法与应用</h1>
+    <p>从高中基础到现代量子算法的循序渐进教材 · 配套交互式教学实验</p>
+    <p>每一个实验都对应教材中的具体章节：先读理论，再动手操作，观察量子世界的运行方式。</p>
+    <a class="linkbtn" href="../量子计算：理论、方法与应用.pdf">📖 下载教材 PDF</a>
+    <a class="linkbtn" href="https://github.com/LuoTaiyu/quantum_computing">GitHub 仓库</a>
+  </section>
+
+  <h2>实验目录</h2>
+  <div class="labgrid">
+
+    <a class="labcard" href="labs/bloch.html">
+      <h3>1 · 布洛赫球与单比特量子门</h3>
+      <p>旋转球面定位量子态，观察 X/Y/Z/H/S/T 门的作用，实时测量概率。</p>
+      <span class="tag">教材 §3.2 · §5.2</span>
+    </a>
+
+    <a class="labcard" href="labs/interference.html">
+      <h3>2 · 概率幅与量子干涉</h3>
+      <p>两个概率幅的复数叠加：相长与相消干涉，经典概率与量子概率的差别。</p>
+      <span class="tag">教材 §1.2 · 例 1.3</span>
+    </a>
+
+    <a class="labcard" href="labs/entanglement.html">
+      <h3>3 · 贝尔态、隐形传态与超密编码</h3>
+      <p>制备纠缠态，观察量子关联；逐步运行隐形传态；体验 1 比特传 2 比特信息。</p>
+      <span class="tag">教材 §4.4–4.7</span>
+    </a>
+
+    <a class="labcard" href="labs/circuit.html">
+      <h3>4 · 量子电路沙盒</h3>
+      <p>像搭积木一样搭建 1–5 比特量子电路：单比特门、CNOT、CZ、SWAP 与测量。</p>
+      <span class="tag">教材第 5 章</span>
+    </a>
+
+    <a class="labcard" href="labs/deutsch.html">
+      <h3>5 · Deutsch 算法</h3>
+      <p>一次询问判定黑箱函数“恒常 or 平衡”——量子并行性与干涉的第一次胜利。</p>
+      <span class="tag">教材 §6.2</span>
+    </a>
+
+    <a class="labcard" href="labs/grover.html">
+      <h3>6 · Grover 搜索：旋转的几何</h3>
+      <p>在二维子空间中看反射如何合成旋转，概率如何被“聚焦”到目标上。</p>
+      <span class="tag">教材第 9 章</span>
+    </a>
+
+    <a class="labcard" href="labs/ec.html">
+      <h3>7 · 量子纠错：三比特码</h3>
+      <p>注入比特翻转错误 → 症状测量 → 纠错恢复，全程观察量子态不被破坏。</p>
+      <span class="tag">教材 §11.3</span>
+    </a>
+
+    <a class="labcard" href="labs/bb84.html">
+      <h3>8 · BB84 量子密钥分发</h3>
+      <p>扮演 Alice 与 Bob 生成密钥；开启窃听者 Eve，看误码率如何暴露她。</p>
+      <span class="tag">教材 §13.2</span>
+    </a>
+
+    <a class="labcard" href="labs/qiskit.html">
+      <h3>9 · Qiskit 仿真实验指南</h3>
+      <p>在 Python 里复现上述实验：贝尔态、干涉、Deutsch 与 Grover 的完整代码。</p>
+      <span class="tag">教材附录 B</span>
+    </a>
+
+  </div>
+
+  <div class="method">
+    <b>使用建议</b>：每个实验页顶部标注了对应的教材章节。先精读教材中的推导，再回到
+    网页动手操作；把滑块拉到极端值、把按钮逐个试一遍——量子计算的直觉正是在“玩”中
+    建立起来的。所有实验均为纯前端实现（无服务器、无依赖），计算结果与教材公式一致。
+  </div>
+</main>
+
+<footer>
+  <p>《量子计算：理论、方法与应用》© 2026 LuoTaiyu（骆泰宇）</p>
+  <p>本网页与教材均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh">CC BY-NC-SA 4.0</a> 许可</p>
+</footer>
+
+</body>
+</html>

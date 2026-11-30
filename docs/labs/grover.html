@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 6 · Grover 搜索：旋转的几何</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 6 · Grover 搜索：旋转的几何</span>
+  <span class="labbadge">教材第 9 章</span>
+</header>
+
+<main>
+  <h1>Grover 搜索：把搜索画成旋转</h1>
+  <p>在 N 个未排序元素中找 M 个标记项，经典算法平均要查 N/2 次；Grover 算法只需约
+  (π/4)√(N/M) 次。它的全部秘密在于：oracle（翻转目标相位）与扩散算子
+  （绕均匀叠加反射）的复合 G 在“目标 vs 非目标”二维子空间里恰好是一个
+  <b>旋转 2θ</b> 的操作（sinθ = √(M/N)）。反复旋转，态矢量就一步步转向目标。</p>
+
+  <div class="card" style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
+    <div>
+      <canvas id="geom" width="420" height="380" class="plot"></canvas>
+      <div class="figure-caption">几何图：横轴 = 非目标均匀叠加 |β⟩，纵轴 = 目标均匀叠加 |α⟩；
+      红箭头 = 当前态 Gᵏ|s⟩，灰箭头 = 初始 |s⟩</div>
+    </div>
+    <div style="flex:1; min-width:300px; max-width:440px;">
+      <div class="ctrl-row">
+        <label>比特数 n</label>
+        <select id="nsel">
+          <option value="2">2（N=4）</option>
+          <option value="3" selected>3（N=8）</option>
+          <option value="4">4（N=16）</option>
+        </select>
+      </div>
+      <p style="font-size:13.5px;color:var(--qgray);">点击下方格子选择标记（目标）元素（至少 1 个）：</p>
+      <div id="grid"></div>
+      <div class="ctrl-row" style="margin-top:10px;">
+        <button class="green" id="step">迭代一次 G</button>
+        <button id="auto">自动旋转</button>
+        <button class="orange" id="reset">重置</button>
+      </div>
+      <div class="ketbox" id="info" style="font-size:14px;"></div>
+      <div class="tip" id="tipbox"></div>
+    </div>
+  </div>
+
+  <h2>测量概率分布</h2>
+  <div class="card">
+    <canvas id="bars" width="680" height="200" class="plot"></canvas>
+    <div class="figure-caption">各基态概率（绿色 = 目标）。注意总概率如何随迭代次数“聚焦—扩散—再聚焦”。</div>
+  </div>
+
+  <div class="method">
+    <b>思维方法 · 反射合成 = 旋转</b>（教材 §9.2）：两条相交直线的两次反射合成是一个旋转
+    （旋转角 = 两直线夹角的 2 倍）——这是平面几何的古老事实。Grover 的 oracle 是绕 |β⟩
+    的反射、扩散算子是绕 |s⟩ 的反射，二者夹角恰为 θ，于是 G 旋转 2θ。把代数问题翻译成
+    几何，最优迭代次数 k ≈ (π/2−θ)/(2θ) 便一目了然。
+  </div>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+let n = 3;
+let targets = new Set([5]);          // 目标索引集合
+let state = null;
+let k = 0;
+let timer = null;
+
+function uniform() {
+  let s = Q.stateZero(n);
+  for (let w = 0; w < n; w++) s = Q.applyGate(s, n, Q.H, [w]);
+  return s;
+}
+function oracle(s) {
+  for (const t of targets) s[t] = Q.cNeg(s[t]);
+  return s;
+}
+function diffuse(s) {
+  /* 2|s⟩⟨s| − I */
+  const s0 = uniform();
+  const ip = Q.vInner(s0, s);        // ⟨s|v⟩
+  return s.map((z, i) => Q.cSub(Q.cScale(2, Q.cMul(ip, s0[i])), z));
+}
+function groverStep(s) { return diffuse(oracle(s)); }
+
+function init() {
+  k = 0;
+  state = uniform();
+  if (timer) { clearInterval(timer); timer = null; }
+  renderAll();
+}
+
+/* ---------------- 几何图 ---------------- */
+const gcv = document.getElementById('geom');
+const gctx = gcv.getContext('2d');
+const GX = 200, GY = 200, GR = 150;
+function drawGeom() {
+  gctx.clearRect(0, 0, 420, 380);
+  const N = 2 ** n, M = targets.size;
+  const theta = Math.asin(Math.sqrt(M / N));
+  /* 坐标轴 */
+  gctx.strokeStyle = '#8fa9c4'; gctx.lineWidth = 1.4;
+  gctx.beginPath(); gctx.moveTo(GX - GR - 30, GY); gctx.lineTo(GX + GR + 30, GY); gctx.stroke();
+  gctx.beginPath(); gctx.moveTo(GX, GY - GR - 30); gctx.lineTo(GX, GY + GR + 30); gctx.stroke();
+  gctx.fillStyle = '#5a5a5a'; gctx.font = '14px Consolas, monospace';
+  gctx.fillText('|β⟩（非目标）', GX + GR - 60, GY - 8);
+  gctx.fillText('|α⟩（目标）', GX + 8, GY - GR - 12);
+  /* 单位弧 */
+  gctx.strokeStyle = '#d5dfea'; gctx.setLineDash([3, 3]);
+  gctx.beginPath(); gctx.arc(GX, GY, GR, 0, 7); gctx.stroke();
+  gctx.setLineDash([]);
+  /* 初始 |s⟩（灰） */
+  const v0 = [GR * Math.cos(theta), -GR * Math.sin(theta)];
+  arrow(gctx, GX, GY, GX + v0[0], GY + v0[1], '#9aa8b8', 2.4);
+  gctx.fillStyle = '#9aa8b8'; gctx.font = '13px Consolas, monospace';
+  gctx.fillText('|s⟩', GX + v0[0] * 0.55 + 4, GY + v0[1] * 0.55 - 4);
+  /* 当前态（红） */
+  const ang = theta + 2 * k * theta;
+  const v1 = [GR * Math.cos(ang), -GR * Math.sin(ang)];
+  arrow(gctx, GX, GY, GX + v1[0], GY + v1[1], '#b01818', 3);
+  /* 旋转弧 */
+  if (k > 0 && Math.abs(2 * k * theta) < 6.29) {
+    gctx.strokeStyle = '#c86900'; gctx.lineWidth = 1.6;
+    gctx.beginPath();
+    const a0 = -theta, a1 = -ang;
+    gctx.arc(GX, GY, GR * 0.3, a0, a1, a1 < a0);
+    gctx.stroke();
+    gctx.fillStyle = '#c86900'; gctx.font = '12.5px Consolas, monospace';
+    gctx.fillText('2kθ = ' + (2 * k * theta).toFixed(3), GX + GR * 0.34, GY - GR * 0.30);
+  }
+  /* 目标概率 */
+  const succ = successProb();
+  gctx.fillStyle = '#006e46'; gctx.font = '14px sans-serif';
+  gctx.fillText('当前成功概率：' + UI.pct(succ), 20, 360);
+}
+function arrow(c, x1, y1, x2, y2, color, w) {
+  c.strokeStyle = color; c.lineWidth = w;
+  c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+  if (L < 3) return;
+  const ux = dx / L, uy = dy / L;
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(x2, y2);
+  c.lineTo(x2 - 9 * ux + 4.5 * uy, y2 - 9 * uy - 4.5 * ux);
+  c.lineTo(x2 - 9 * ux - 4.5 * uy, y2 - 9 * uy + 4.5 * ux);
+  c.closePath(); c.fill();
+}
+
+/* ---------------- 概率 ---------------- */
+function successProb() {
+  let p = 0;
+  for (const t of targets) p += Q.cAbs2(state[t]);
+  return p;
+}
+function renderAll() {
+  drawGeom();
+  const N = 2 ** n, M = targets.size;
+  const theta = Math.asin(Math.sqrt(M / N));
+  const kOpt = Math.max(0, Math.round((Math.PI / 2 - theta) / (2 * theta)));
+  const succ = successProb();
+  document.getElementById('info').innerHTML =
+    'N = ' + N + '，M = ' + M + '，θ = arcsin(√(M/N)) = ' + theta.toFixed(4) + ' rad<br>' +
+    '已迭代 k = <b>' + k + '</b> 次，当前成功概率 <b>' + UI.pct(succ) + '</b><br>' +
+    '理论最优迭代次数 ≈ ' + kOpt;
+  const labels = Array.from({ length: N }, (_, i) => i.toString(2).padStart(n, '0'));
+  const probs = state.map(Q.cAbs2);
+  UI.drawBars(document.getElementById('bars'), labels, probs,
+    { width: Math.max(680, N * 30), highlight: [...targets][0] });
+  /* 目标高亮绘制（多个目标时逐柱上色） */
+  const tip = document.getElementById('tipbox');
+  tip.innerHTML = succ > 0.999 ? '🎯 概率几乎全部聚焦到目标上！' :
+    (k >= kOpt && kOpt > 0 ? '已超过最优次数：继续旋转会“过头”，成功概率开始回落（旋转过头的现象）。' :
+      '继续迭代：每步把态矢量朝 |α⟩ 方向旋转 2θ。');
+}
+
+/* ---------------- 网格选择目标 ---------------- */
+const grid = document.getElementById('grid');
+function rebuildGrid() {
+  grid.innerHTML = '';
+  const N = 2 ** n;
+  for (let i = 0; i < N; i++) {
+    const b = document.createElement('button');
+    b.textContent = i.toString(2).padStart(n, '0');
+    b.style.fontFamily = 'Consolas,monospace';
+    b.style.padding = '3px 8px';
+    b.className = targets.has(i) ? 'green' : '';
+    b.addEventListener('click', () => {
+      if (targets.has(i)) {
+        if (targets.size === 1) { alert('至少保留一个目标'); return; }
+        targets.delete(i); b.className = '';
+      } else {
+        targets.add(i); b.className = 'green';
+      }
+      init();
+    });
+    grid.appendChild(b);
+  }
+}
+document.getElementById('nsel').addEventListener('change', (e) => {
+  n = +e.target.value;
+  targets = new Set([0]);
+  rebuildGrid();
+  init();
+});
+document.getElementById('step').addEventListener('click', () => {
+  state = groverStep(state); k++;
+  renderAll();
+});
+document.getElementById('auto').addEventListener('click', () => {
+  if (timer) { clearInterval(timer); timer = null; return; }
+  timer = setInterval(() => {
+    state = groverStep(state); k++;
+    renderAll();
+    const theta = Math.asin(Math.sqrt(targets.size / 2 ** n));
+    if (k >= Math.max(1, Math.round((Math.PI / 2 - theta) / (2 * theta)) + 3)) {
+      clearInterval(timer); timer = null;
+    }
+  }, 900);
+});
+document.getElementById('reset').addEventListener('click', init);
+
+/* 初始化 */
+rebuildGrid();
+init();
+</script>
+</body>
+</html>

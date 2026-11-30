@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 7 · 量子纠错：三比特码</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 7 · 量子纠错：三比特码</span>
+  <span class="labbadge">教材 §11.3</span>
+</header>
+
+<main>
+  <h1>量子纠错：三比特比特翻转码</h1>
+  <p>量子态不能被复制，也不能被随意测量——那错误怎么纠正？三比特码给出了答案：
+  把 α|0⟩+β|1⟩ 编码为 α|000⟩+β|111⟩（不是复制！），然后<b>只测量症状</b>
+  Z₁Z₂ 与 Z₂Z₃（比特间“是否相同”），不扰动编码态本身；根据症状定位并翻转出错的比特，
+  最后解码还原。</p>
+
+  <div class="card">
+    <div class="ctrl-row">
+      <label>逻辑态 |ψ⟩</label>
+      <div id="psis"></div>
+    </div>
+    <div class="ketbox" id="psiket"></div>
+    <div class="ctrl-row">
+      <label>注入错误</label>
+      <div id="errbtns"></div>
+    </div>
+    <div class="ctrl-row">
+      <button class="green" id="step">下一步</button>
+      <button id="auto">自动播放</button>
+      <button class="orange" id="reset">重置</button>
+    </div>
+    <div id="status" class="tip"></div>
+    <div class="ketbox" id="ket"></div>
+    <canvas id="circuit" class="plot" style="border:none;"></canvas>
+    <div class="figure-caption">电路：编码（两个 CNOT）→ 噪声 → 症状测量 → 纠错 → 解码</div>
+  </div>
+
+  <table class="data">
+    <tr><th>症状 (Z₁Z₂, Z₂Z₃)</th><th>含义</th><th>纠正操作</th></tr>
+    <tr><td>(+1, +1)</td><td>无比特翻转</td><td>无</td></tr>
+    <tr><td>(−1, +1)</td><td>第 1 比特翻转</td><td>X₁</td></tr>
+    <tr><td>(−1, −1)</td><td>第 2 比特翻转</td><td>X₂</td></tr>
+    <tr><td>(+1, −1)</td><td>第 3 比特翻转</td><td>X₃</td></tr>
+  </table>
+
+  <div class="method">
+    <b>思维方法 · 测症状而非测数据</b>（教材 §11.2）：直接测量编码态会摧毁叠加；
+    但 Z₁Z₂ 型“两体关联测量”的本征值只告诉我们“两个比特是否相同”，
+    对本征子空间 α|000⟩+β|111⟩ 完全不产生扰动——叠加还在，错误信息却被读出。
+    这是量子纠错与经典纠错最本质的区别。
+  </div>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+/* ---------------- 状态 ---------------- */
+let theta = 1.0;
+let psi = Q.stateFromBloch(theta, 0);
+let err = 'none';        // none | X0 | X1 | X2 | Z1
+let stepIdx = 0;
+let logical = null;      // 3 比特编码态
+let syndrome = null;     // [s1, s2]（0=+1, 1=−1）
+let corrected = null;
+let timer = null;
+
+const NOTES = [
+  '第 0 步：准备逻辑态 |ψ⟩ = α|0⟩+β|1⟩。',
+  '第 1 步：编码。两个 CNOT 把 |ψ⟩⊗|00⟩ 变成 α|000⟩+β|111⟩——这是纠缠编码，不是复制。',
+  '第 2 步：噪声注入（见上方选择）。',
+  '第 3 步：症状测量 Z₁Z₂、Z₂Z₃。测得的是“比特之间是否相同”，编码态本身不受扰动。',
+  '第 4 步：按症状表对出错比特施加 X，纠正错误。',
+  '第 5 步：解码（反编码），对比保真度。',
+];
+const ERR_NOTE = {
+  none: '未注入任何错误。',
+  X0: '第 1 比特发生比特翻转 X₁。',
+  X1: '第 2 比特发生比特翻转 X₂。',
+  X2: '第 3 比特发生比特翻转 X₃。',
+  Z1: '第 2 比特发生相位翻转 Z₂（比特翻转码检测不到它！）',
+};
+const SYNDROME_CORR = {
+  '00': { wire: null, txt: '无比特翻转，不需要纠正' },
+  '10': { wire: 0, txt: '第 1 比特翻转 → 施加 X₁' },
+  '11': { wire: 1, txt: '第 2 比特翻转 → 施加 X₂' },
+  '01': { wire: 2, txt: '第 3 比特翻转 → 施加 X₃' },
+};
+
+function encode(s3) {
+  s3 = Q.applyGate(s3, 3, Q.CNOT, [0, 1]);
+  s3 = Q.applyGate(s3, 3, Q.CNOT, [0, 2]);
+  return s3;
+}
+function decode(s3) {
+  s3 = Q.applyGate(s3, 3, Q.CNOT, [0, 2]);
+  s3 = Q.applyGate(s3, 3, Q.CNOT, [0, 1]);
+  return s3;
+}
+function inject(s3) {
+  if (err === 'X0') return Q.applyGate(s3, 3, Q.X, [0]);
+  if (err === 'X1') return Q.applyGate(s3, 3, Q.X, [1]);
+  if (err === 'X2') return Q.applyGate(s3, 3, Q.X, [2]);
+  if (err === 'Z1') return Q.applyGate(s3, 3, Q.Z, [1]);
+  return s3;
+}
+/* 测量 ZZ 型症状：返回 { val: 0(+1 相同) / 1(−1 不同), state: 坍缩后态 } */
+function measZZ(s3, a, b) {
+  const N = 8, posA = 3 - 1 - a, posB = 3 - 1 - b;
+  let pSame = 0;
+  for (let i = 0; i < N; i++) {
+    const same = ((i >> posA) & 1) === ((i >> posB) & 1);
+    if (same) pSame += Q.cAbs2(s3[i]);
+  }
+  const same = Math.random() < pSame;
+  const out = Q.vNormalize(s3.map((z, i) => {
+    const s = ((i >> posA) & 1) === ((i >> posB) & 1);
+    return s === same ? z : [0, 0];
+  }));
+  return { val: same ? 0 : 1, state: out };
+}
+
+function init() {
+  psi = Q.stateFromBloch(theta, 0);
+  stepIdx = 0;
+  syndrome = null; corrected = null;
+  if (timer) { clearInterval(timer); timer = null; }
+  document.getElementById('psiket').innerHTML =
+    '<i>|ψ⟩</i> = ' + Q.stateHTML(psi, 1, 3);
+  document.getElementById('status').innerHTML = NOTES[0];
+  document.getElementById('ket').innerHTML = '（尚未开始）';
+}
+function advance() {
+  const st = document.getElementById('status');
+  const ket = document.getElementById('ket');
+  if (stepIdx === 0) {
+    logical = Q.vTensor(psi, Q.basisState('00'));
+    logical = encode(logical);
+    stepIdx = 1;
+    st.innerHTML = NOTES[1];
+    ket.innerHTML = '编码态：' + Q.stateHTML(logical, 3, 3);
+  } else if (stepIdx === 1) {
+    logical = inject(logical);
+    stepIdx = 2;
+    st.innerHTML = NOTES[2] + ' ' + ERR_NOTE[err];
+    ket.innerHTML = '噪声后：' + Q.stateHTML(logical, 3, 3);
+  } else if (stepIdx === 2) {
+    const r1 = measZZ(logical, 0, 1);
+    const r2 = measZZ(r1.state, 1, 2);
+    syndrome = [r1.val, r2.val];
+    logical = r2.state;
+    stepIdx = 3;
+    const signs = syndrome.map(v => v ? '−1' : '+1').join(', ');
+    st.innerHTML = NOTES[3] + ' 结果：(Z₁Z₂, Z₂Z₃) = (' + signs + ')。' +
+      SYNDROME_CORR[syndrome.join('')].txt + '。';
+    ket.innerHTML = '症状测量后（叠加未受破坏）：' + Q.stateHTML(logical, 3, 3);
+  } else if (stepIdx === 3) {
+    const w = SYNDROME_CORR[syndrome.join('')].wire;
+    if (w !== null) logical = Q.applyGate(logical, 3, Q.X, [w]);
+    corrected = logical;
+    stepIdx = 4;
+    st.innerHTML = NOTES[4] + ' ' + SYNDROME_CORR[syndrome.join('')].txt + '。';
+    ket.innerHTML = '纠错后：' + Q.stateHTML(logical, 3, 3);
+  } else if (stepIdx === 4) {
+    const dec = decode(logical);
+    /* 解码后逻辑态回到第 1 比特（最高位）：|ψ⟩⊗|00⟩ = α|000⟩+β|100⟩ */
+    const outState = Q.vNormalize([dec[0], dec[4]]);
+    const fid = Q.cAbs2(Q.vInner(psi, outState));
+    stepIdx = 5;
+    const okTxt = fid > 0.99999
+      ? '✓ 完美恢复！保真度 F = |⟨ψ|ψ\'⟩|² = ' + fid.toFixed(6)
+      : '✗ 恢复失败（F = ' + fid.toFixed(4) + '）。' +
+        (err === 'Z1' ? ' 比特翻转码检测不到相位错误：症状恒为 (+1,+1)，Z 错误悄悄留在了态里。' +
+          '第 11.4 节的相位翻转码通过换到 H 基来对付它。' : '');
+    st.innerHTML = NOTES[5] + ' ' + okTxt;
+    ket.innerHTML = '解码后：' + Q.stateHTML(dec, 3, 3) +
+      '；恢复出的逻辑态：' + Q.stateHTML(outState, 1, 3);
+  } else {
+    init(); return;
+  }
+}
+
+/* ---------------- 控件 ---------------- */
+const psibox = document.getElementById('psis');
+psibox.appendChild(UI.slider({
+  label: 'θ（α=cos θ/2）', min: 0, max: 3.1416, step: 0.01, value: theta,
+  format: x => UI.piStr(x), onInput: v => { theta = v; init(); },
+}).row);
+const errBox = document.getElementById('errbtns');
+[['none', '无错误'], ['X0', 'X₁'], ['X1', 'X₂'], ['X2', 'X₃'], ['Z1', 'Z₂（相位）']]
+  .forEach(([k, label]) => {
+    errBox.appendChild(UI.btn(label, () => { err = k; init(); }));
+  });
+document.getElementById('step').addEventListener('click', advance);
+document.getElementById('auto').addEventListener('click', () => {
+  if (timer) { clearInterval(timer); timer = null; return; }
+  timer = setInterval(() => {
+    if (stepIdx >= 5) { clearInterval(timer); timer = null; return; }
+    advance();
+  }, 1500);
+});
+document.getElementById('reset').addEventListener('click', init);
+
+/* 电路图（静态示意） */
+UI.drawCircuit(document.getElementById('circuit'), {
+  wires: 3,
+  cols: [
+    { gates: [{ ctrl: 0, target: 1 }] },
+    { gates: [{ ctrl: 0, target: 2 }] },
+    { gates: [{ wire: 0, label: 'E' }, { wire: 1, label: 'E' }, { wire: 2, label: 'E' }] },
+    { gates: [{ wire: 0, meter: true }, { wire: 1, meter: true }] },
+    { gates: [{ wire: 0, label: 'X?' }, { wire: 1, label: 'X?' }, { wire: 2, label: 'X?' }] },
+    { gates: [{ ctrl: 0, target: 2 }] },
+    { gates: [{ ctrl: 0, target: 1 }] },
+  ],
+});
+
+init();
+</script>
+</body>
+</html>

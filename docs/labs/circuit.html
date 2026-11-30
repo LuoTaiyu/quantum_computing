@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 4 · 量子电路沙盒</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 4 · 量子电路沙盒</span>
+  <span class="labbadge">教材第 5 章</span>
+</header>
+
+<main>
+  <h1>量子电路沙盒</h1>
+  <p>像搭积木一样搭建量子电路：选比特数 → 设置初始态 → 往电路末尾添加门 →
+  观察态矢与概率的实时演化。试试教材里的例子：<b>预设</b>中的贝尔态制备（例 5.5）、
+  GHZ 态与 SWAP 电路（例 5.3）。</p>
+
+  <div class="card">
+    <div class="ctrl-row">
+      <label>比特数</label>
+      <select id="nbits">
+        <option value="1">1</option>
+        <option value="2" selected>2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+      <span id="initrow"></span>
+      <button id="clear" class="red">清空电路</button>
+      <button id="undo">撤消一列</button>
+      <span style="color:var(--qgray);font-size:13px;">预设：</span>
+      <button id="preset-bell">贝尔态</button>
+      <button id="preset-ghz">GHZ</button>
+      <button id="preset-swap">SWAP 检验</button>
+    </div>
+    <canvas id="circuit" class="plot" style="border:none;"></canvas>
+    <div class="figure-caption">电路图（从左到右执行；绿色仪表 = 测量）</div>
+  </div>
+
+  <div class="card">
+    <h3>门面板（先选目标比特，再点门；门添加在电路末尾）</h3>
+    <div class="ctrl-row">
+      <label>目标比特</label>
+      <select id="target1"></select>
+      <span id="gatebtns"></span>
+    </div>
+    <div class="ctrl-row">
+      <label>旋转角 θ</label>
+      <input type="range" id="ang" min="0" max="3.1416" step="0.01" value="1.5708">
+      <output id="angout">π/2</output>
+      <span id="rotbtns"></span>
+    </div>
+    <div class="ctrl-row">
+      <label>CNOT</label>
+      <span>控制</span><select id="ctrlsel"></select>
+      <span>→ 目标</span><select id="targsel"></select>
+      <button id="addcnot" class="green">添加 CNOT</button>
+    </div>
+    <div class="ctrl-row">
+      <label>CZ / SWAP</label>
+      <span>比特 A</span><select id="asel"></select>
+      <span>比特 B</span><select id="bsel"></select>
+      <button id="addcz" class="green">添加 CZ</button>
+      <button id="addswap" class="green">添加 SWAP</button>
+    </div>
+    <div class="ctrl-row">
+      <label>测量</label>
+      <button id="addmeas" class="orange">添加“测量全部比特”列</button>
+      <button id="runonce" class="primary">运行一次（执行测量）</button>
+      <button id="run1000">运行 1000 次统计</button>
+    </div>
+    <div id="runout" class="tip" style="display:none;"></div>
+  </div>
+
+  <h2>当前量子态</h2>
+  <div class="card">
+    <div class="ketbox" id="ket"></div>
+    <canvas id="bars" width="680" height="200" class="plot"></canvas>
+    <div class="figure-caption">各基矢 |00…0⟩ 至 |11…1⟩ 的概率（测量全部比特）</div>
+  </div>
+
+  <div class="method">
+    <b>思维方法 · 读电路：逐列演算</b>（教材 §5.5）：把电路按列切成“时间片”，
+    每一列是一个张量积门（作用在无关比特上的部分是恒等 I）。依次左乘状态向量，
+    就能手算出任何电路的结果——本页面显示的态矢正是这样实时演算出来的。
+  </div>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+/* ---------------- 电路模型 ---------------- */
+let n = 2;
+let initStates = ['0', '0', '0', '0', '0'];   // 每比特初始选择：'0','1','+','-'
+let circuit = [];                              // 列数组：{kind:'gate',U,name,wires} 等
+let state = Q.stateZero(n);
+
+const INIT_MAP = {
+  '0': [1, 0], '1': [0, 1],
+  '+': [1 / Math.SQRT2, 1 / Math.SQRT2],
+  '-': [1 / Math.SQRT2, -1 / Math.SQRT2],
+};
+function buildInit() {
+  const v = (c) => [c];
+  let vec = v(INIT_MAP[initStates[0]]);
+  for (let i = 1; i < n; i++) vec = Q.vTensor(vec, v(INIT_MAP[initStates[i]]));
+  return vec;
+}
+
+function applyCol(col) {
+  if (col.kind === 'gate1') state = Q.applyGate(state, n, col.U, [col.wire]);
+  else if (col.kind === 'ctrl') state = Q.applyGate(state, n, col.U, [col.ctrl, col.targ]);
+  else if (col.kind === 'gate2') state = Q.applyGate(state, n, col.U, [col.a, col.b]);
+}
+
+function recompute() {
+  state = buildInit();
+  for (const col of circuit) {
+    if (col.kind === 'meas') continue;          // 测量只在“运行”时执行
+    applyCol(col);
+  }
+  render();
+}
+
+/* 执行一次完整电路（含测量），返回测量结果串（无测量列时返回 null） */
+function runOnce() {
+  let s = buildInit();
+  const results = [];
+  for (const col of circuit) {
+    if (col.kind === 'meas') {
+      for (const w of col.wires) {
+        /* 计算 wire w 为 0 的概率 */
+        let prob0 = 0;
+        for (let i = 0; i < 2 ** n; i++) {
+          if (((i >> (n - 1 - w)) & 1) === 0) prob0 += Q.cAbs2(s[i]);
+        }
+        const res = Math.random() < prob0 ? 0 : 1;
+        s = Q.collapseWire(s, n, w, res);
+        results.push(res);
+      }
+    } else {
+      if (col.kind === 'gate1') s = Q.applyGate(s, n, col.U, [col.wire]);
+      else if (col.kind === 'ctrl') s = Q.applyGate(s, n, col.U, [col.ctrl, col.targ]);
+      else if (col.kind === 'gate2') s = Q.applyGate(s, n, col.U, [col.a, col.b]);
+    }
+  }
+  return { results, state: s };
+}
+
+/* ---------------- 渲染 ---------------- */
+function drawCircuitNow() {
+  const cols = circuit.map(col => {
+    if (col.kind === 'gate1') return { gates: [{ wire: col.wire, label: col.name }] };
+    if (col.kind === 'ctrl') return { gates: [{ ctrl: col.ctrl, target: col.targ }] };
+    if (col.kind === 'gate2') {
+      if (col.name === 'SWAP') return { gates: [{ ctrl: col.a, target: col.b }] };
+      return { gates: [{ ctrl: col.a, target: col.b }] };
+    }
+    if (col.kind === 'meas') return { gates: col.wires.map(w => ({ wire: w, meter: true })) };
+    return { gates: [] };
+  });
+  UI.drawCircuit(document.getElementById('circuit'), {
+    wires: n, cols,
+    initLabels: initStates.slice(0, n).map(s => '|' + s + '⟩'),
+  });
+}
+
+const ketBox = document.getElementById('ket');
+const barsCv = document.getElementById('bars');
+function render() {
+  drawCircuitNow();
+  const N = 2 ** n;
+  const terms = [];
+  for (let i = 0; i < N; i++) {
+    if (Q.cAbs(state[i]) < 1e-9) continue;
+    terms.push(Q.cShort(state[i], 3) + '|' + i.toString(2).padStart(n, '0') + '⟩');
+  }
+  let txt = terms.slice(0, 24).join(' + ');
+  if (terms.length > 24) txt += ' + …（共 ' + terms.length + ' 项）';
+  ketBox.innerHTML = '<i>|ψ⟩</i> = ' + (txt || '0');
+  const labels = Array.from({ length: N }, (_, i) => i.toString(2).padStart(n, '0'));
+  const probs = state.map(Q.cAbs2);
+  barsCv.style.width = (Math.max(680, N * 34)) + 'px';
+  UI.drawBars(barsCv, labels, probs, { width: Math.max(680, N * 34) });
+}
+
+/* ---------------- 控件 ---------------- */
+const nbitsSel = document.getElementById('nbits');
+const initRow = document.getElementById('initrow');
+function rebuildSelects() {
+  initRow.innerHTML = '';
+  initStates.forEach((v, i) => {
+    if (i >= n) return;
+    const sel = document.createElement('select');
+    ['0', '1', '+', '−'].forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt === '−' ? '-' : opt;
+      o.textContent = 'q' + i + '=|' + opt + '⟩';
+      sel.appendChild(o);
+    });
+    sel.value = initStates[i];
+    sel.addEventListener('change', () => { initStates[i] = sel.value; recompute(); });
+    initRow.appendChild(sel);
+  });
+  for (const id of ['target1', 'ctrlsel', 'targsel', 'asel', 'bsel']) {
+    const s = document.getElementById(id);
+    s.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const o = document.createElement('option');
+      o.value = i; o.textContent = 'q' + i;
+      s.appendChild(o);
+    }
+  }
+}
+nbitsSel.addEventListener('change', () => {
+  n = +nbitsSel.value;
+  circuit = [];
+  state = buildInit();
+  rebuildSelects();
+  render();
+});
+document.getElementById('clear').addEventListener('click', () => {
+  circuit = [];
+  recompute();
+});
+document.getElementById('undo').addEventListener('click', () => {
+  circuit.pop();
+  recompute();
+});
+
+/* 门按钮 */
+const gateBox = document.getElementById('gatebtns');
+const t1 = () => +document.getElementById('target1').value;
+const G1 = {
+  H: Q.H, X: Q.X, Y: Q.Y, Z: Q.Z, S: Q.S, T: Q.T,
+};
+Object.keys(G1).forEach(name => {
+  gateBox.appendChild(UI.btn(name, () => {
+    circuit.push({ kind: 'gate1', U: G1[name], wire: t1(), name });
+    recompute();
+  }));
+});
+const angInput = document.getElementById('ang');
+const angOut = document.getElementById('angout');
+angInput.addEventListener('input', () => { angOut.textContent = UI.piStr(+angInput.value); });
+const rotBox = document.getElementById('rotbtns');
+const G1R = {
+  Rx: () => Q.RX(+angInput.value), Ry: () => Q.RY(+angInput.value),
+  Rz: () => Q.RZ(+angInput.value), P: () => Q.P(+angInput.value),
+};
+Object.keys(G1R).forEach(name => {
+  rotBox.appendChild(UI.btn(name + '(θ)', () => {
+    circuit.push({ kind: 'gate1', U: G1R[name](), wire: t1(), name: name === 'P' ? 'P' : name });
+    recompute();
+  }, 'orange'));
+});
+document.getElementById('addcnot').addEventListener('click', () => {
+  const c = +document.getElementById('ctrlsel').value;
+  const t = +document.getElementById('targsel').value;
+  if (c === t) { alert('控制与目标比特不能相同'); return; }
+  circuit.push({ kind: 'ctrl', U: Q.CNOT, ctrl: c, targ: t });
+  recompute();
+});
+document.getElementById('addcz').addEventListener('click', () => {
+  const a = +document.getElementById('asel').value;
+  const b = +document.getElementById('bsel').value;
+  if (a === b) { alert('两个比特不能相同'); return; }
+  circuit.push({ kind: 'gate2', U: Q.CZ, a, b, name: 'CZ' });
+  recompute();
+});
+document.getElementById('addswap').addEventListener('click', () => {
+  const a = +document.getElementById('asel').value;
+  const b = +document.getElementById('bsel').value;
+  if (a === b) { alert('两个比特不能相同'); return; }
+  circuit.push({ kind: 'gate2', U: Q.SWAP, a, b, name: 'SWAP' });
+  recompute();
+});
+document.getElementById('addmeas').addEventListener('click', () => {
+  circuit.push({ kind: 'meas', wires: Array.from({ length: n }, (_, i) => i) });
+  render();
+});
+
+/* 运行 */
+const runOut = document.getElementById('runout');
+document.getElementById('runonce').addEventListener('click', () => {
+  const r = runOnce();
+  runOut.style.display = 'block';
+  if (r.results.length === 0) {
+    runOut.innerHTML = '电路中没有测量列。请先添加“测量全部比特”列，再运行。';
+  } else {
+    runOut.innerHTML = '测量结果：<b>' + r.results.join('') + '</b>（每执行一次都会随机坍缩，结果按概率分布）';
+  }
+});
+document.getElementById('run1000').addEventListener('click', () => {
+  const counts = {};
+  let valid = 0;
+  for (let t = 0; t < 1000; t++) {
+    const r = runOnce();
+    if (r.results.length === 0) break;
+    valid++;
+    const key = r.results.join('');
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  runOut.style.display = 'block';
+  if (valid === 0) {
+    runOut.innerHTML = '电路中没有测量列。请先添加“测量全部比特”列，再运行。';
+    return;
+  }
+  const entries = Object.entries(counts).sort((a, b) => a[0].localeCompare(b[0]));
+  runOut.innerHTML = '1000 次运行统计：' +
+    entries.map(([k, c]) => k + ' ×' + c + '（' + (c / valid * 100).toFixed(1) + '%）').join('，');
+});
+
+/* 预设 */
+function loadPreset(cols, inits) {
+  n = inits.length;
+  nbitsSel.value = n;
+  initStates = inits.slice();
+  circuit = cols;
+  rebuildSelects();
+  recompute();
+}
+document.getElementById('preset-bell').addEventListener('click', () => {
+  loadPreset([
+    { kind: 'gate1', U: Q.H, wire: 0, name: 'H' },
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 0, targ: 1 },
+  ], ['0', '0']);
+});
+document.getElementById('preset-ghz').addEventListener('click', () => {
+  loadPreset([
+    { kind: 'gate1', U: Q.H, wire: 0, name: 'H' },
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 0, targ: 1 },
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 0, targ: 2 },
+  ], ['0', '0', '0']);
+});
+document.getElementById('preset-swap').addEventListener('click', () => {
+  loadPreset([
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 0, targ: 1 },
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 1, targ: 0 },
+    { kind: 'ctrl', U: Q.CNOT, ctrl: 0, targ: 1 },
+  ], ['1', '0']);
+});
+
+/* 初始化 */
+rebuildSelects();
+render();
+</script>
+</body>
+</html>

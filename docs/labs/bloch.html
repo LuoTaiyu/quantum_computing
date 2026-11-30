@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 1 · 布洛赫球与单比特量子门</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 1 · 布洛赫球与单比特量子门</span>
+  <span class="labbadge">教材 §3.2 · §5.2</span>
+</header>
+
+<main>
+  <h1>布洛赫球与单比特量子门</h1>
+  <p>任意单比特纯态都可以写成
+  <span class="formula"><i>|ψ⟩</i> = cos(<i>θ</i>/2)<i>|0⟩</i> + e<sup><i>iφ</i></sup> sin(<i>θ</i>/2)<i>|1⟩</i></span>
+  它对应布洛赫球面上的一个点。拖动滑块或直接在球上拖拽来改变 <i>θ</i> 与 <i>φ</i>，
+  然后逐个点击量子门按钮，观察态矢量如何在球面上旋转。</p>
+
+  <div class="card" style="display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start;">
+    <div>
+      <canvas id="bloch" width="420" height="420" class="plot"></canvas>
+      <div class="figure-caption">布洛赫球（斜投影）：红点 = 当前量子态 |ψ⟩；灰点 = 六个特殊态</div>
+    </div>
+    <div style="flex:1; min-width:300px; max-width:460px;">
+      <h3>态参数</h3>
+      <div id="sliders"></div>
+      <div class="ketbox" id="ket"></div>
+      <div class="ctrl-row" id="ampdisplay" style="font-family:Consolas,monospace;font-size:13.5px;"></div>
+
+      <h3>单比特门（点击作用在 |ψ⟩ 上）</h3>
+      <div id="gatebtns"></div>
+      <div class="ctrl-row">
+        <label>旋转角 θ₀</label>
+        <input type="range" id="ang" min="0" max="3.1416" step="0.01" value="1.5708">
+        <output id="angout">π/2</output>
+      </div>
+
+      <h3>测量</h3>
+      <div id="measbtns"></div>
+      <div id="measresult" class="tip" style="display:none;"></div>
+    </div>
+  </div>
+
+  <h2>测量概率与期望值</h2>
+  <div class="card" style="display:flex; flex-wrap:wrap; gap:20px; align-items:center;">
+    <div>
+      <canvas id="bars" width="300" height="200" class="plot"></canvas>
+      <div class="figure-caption">测量得到 0 / 1 的概率（Born 规则：|α|², |β|²）</div>
+    </div>
+    <div style="flex:1; min-width:280px;">
+      <div class="formula" id="expects"></div>
+      <div class="tip"><b>观察要点</b>：期望值 ⟨X⟩, ⟨Y⟩, ⟨Z⟩ 正是布洛赫向量 r 的三个分量——
+      态在球面上“朝哪个方向”，对应可观测量就是哪个方向上的投影为 ±1。</div>
+    </div>
+  </div>
+
+  <div class="method">
+    <b>思维方法 · 用几何图像理解代数对象</b>（教材 §3.2）：
+    X 门把球面绕 x 轴转 π，所以 |0⟩（北极）转到 |1⟩（南极）；
+    H 门把 |0⟩ 转到 |+⟩（x 轴正方向）——它正是“绕 (x+z)/√2 轴转 π”的旋转。
+    在球上连续观察几次，你会“看见”每个门的旋转轴与旋转角。
+  </div>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+/* ---------------- 状态管理 ---------------- */
+let theta = 1.2, phi = 0.8;
+let state = Q.stateFromBloch(theta, phi);
+
+function syncFromState() {
+  const a = state[0], b = state[1];
+  const na = Q.cAbs(a), nb = Q.cAbs(b);
+  const n = Math.hypot(na, nb);
+  if (na / n < 1e-9) { theta = Math.PI; }
+  else if (nb / n < 1e-9) { theta = 0; phi = 0; }
+  else {
+    theta = 2 * Math.atan2(nb, na);
+    let p = Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0]);
+    p = ((p % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    phi = p;
+  }
+  theta = Math.min(Math.PI, Math.max(0, theta));
+  render();
+}
+
+function applyGate(U, name) {
+  state = Q.mV(U, state);
+  state = Q.vNormalize(state);
+  syncFromState();
+}
+
+function setAngle(v) {
+  theta = v;
+  state = Q.stateFromBloch(theta, phi);
+  syncSliders(); render();
+}
+function setPhase(v) {
+  phi = v;
+  state = Q.stateFromBloch(theta, phi);
+  syncSliders(); render();
+}
+function syncSliders() {
+  if (!sTheta || !sPhi) return;
+  sTheta.input.value = theta; sTheta.out.textContent = UI.piStr(theta);
+  sPhi.input.value = phi; sPhi.out.textContent = UI.piStr(phi);
+}
+
+/* ---------------- 布洛赫球绘制 ---------------- */
+const cv = document.getElementById('bloch');
+const ctx = cv.getContext('2d');
+const CX = 210, CY = 210, R = 165;
+function proj(x, y, z) {
+  return [CX + (x - 0.5 * y) * R, CY + (-z + 0.866 * y) * R];
+}
+function line(p1, p2, color, dash) {
+  ctx.strokeStyle = color;
+  ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+  ctx.setLineDash([]);
+}
+function curve(pts, color, dash) {
+  ctx.strokeStyle = color;
+  ctx.setLineDash(dash || []);
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function dot(p, color, r) {
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(p[0], p[1], r || 3, 0, 7); ctx.fill();
+}
+
+function drawBloch() {
+  ctx.clearRect(0, 0, 420, 420);
+  const gray = '#b9c6d4';
+
+  /* 球轮廓与赤道 */
+  ctx.strokeStyle = '#8fa9c4';
+  ctx.beginPath(); ctx.arc(CX, CY, R, 0, 7); ctx.stroke();
+  const eq = [];
+  for (let t = 0; t <= 100; t++) {
+    const u = t / 100 * 2 * Math.PI;
+    eq.push(proj(Math.cos(u), Math.sin(u), 0));
+  }
+  curve(eq, gray);
+
+  /* 纬线 θ = π/4, π/2, 3π/4 */
+  [Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4].forEach(th => {
+    const pts = [];
+    for (let t = 0; t <= 100; t++) {
+      const u = t / 100 * 2 * Math.PI;
+      pts.push(proj(Math.sin(th) * Math.cos(u), Math.sin(th) * Math.sin(u), Math.cos(th)));
+    }
+    curve(pts, '#d5dfea');
+  });
+  /* 经线 φ = 0, π/4, π/2, 3π/4 */
+  [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4].forEach(pp => {
+    const pts = [];
+    for (let t = 0; t <= 100; t++) {
+      const u = t / 100 * Math.PI;
+      pts.push(proj(Math.sin(u) * Math.cos(pp), Math.sin(u) * Math.sin(pp), Math.cos(u)));
+    }
+    curve(pts, '#d5dfea');
+  });
+
+  /* 三轴 */
+  line(proj(-1, 0, 0), proj(1, 0, 0), '#15508c');
+  line(proj(0, -1, 0), proj(0, 1, 0), '#006e46');
+  line(proj(0, 0, -1), proj(0, 0, 1), '#c86900');
+  ctx.font = '13px Consolas, monospace';
+  const [ax, ay] = proj(1.09, 0, 0); ctx.fillStyle = '#15508c';
+  ctx.fillText('x', ax + 3, ay + 4);
+  const [bx, by] = proj(0, 1.09, 0); ctx.fillStyle = '#006e46';
+  ctx.fillText('y', bx - 4, by + 12);
+  const [cx, cyy] = proj(0, 0, 1.12); ctx.fillStyle = '#c86900';
+  ctx.fillText('z', cx - 5, cyy - 6);
+
+  /* 六个特殊态 */
+  const specials = [
+    [[0, 0, 1], '|0⟩', 3, -8], [[0, 0, -1], '|1⟩', 3, 14],
+    [[1, 0, 0], '|+⟩', 5, 4], [[-1, 0, 0], '|−⟩', -22, 4],
+    [[0, 1, 0], '|+i⟩', -26, 15], [[0, -1, 0], '|−i⟩', 6, 15],
+  ];
+  ctx.font = '12.5px Consolas, monospace';
+  specials.forEach(([v, lab, dx, dy]) => {
+    const p = proj(v[0], v[1], v[2]);
+    dot(p, '#8fa9c4', 2.4);
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillText(lab, p[0] + dx, p[1] + dy);
+  });
+
+  /* 态矢 */
+  const r = [Math.sin(theta) * Math.cos(phi), Math.sin(theta) * Math.sin(phi), Math.cos(theta)];
+  const tip = proj(r[0], r[1], r[2]);
+  const back = r[2] < 0;
+  ctx.strokeStyle = back ? '#b01818' : '#b01818';
+  ctx.setLineDash(back ? [5, 4] : []);
+  ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+  ctx.setLineDash([]);
+  dot(tip, '#b01818', 5);
+  /* 箭头小三角略（端点圆点已示意） */
+}
+
+/* ---------------- 渲染 ---------------- */
+const ketBox = document.getElementById('ket');
+const ampDisplay = document.getElementById('ampdisplay');
+const barsCv = document.getElementById('bars');
+const expectsDiv = document.getElementById('expects');
+
+function render() {
+  drawBloch();
+  ketBox.innerHTML = '<i>|ψ⟩</i> = ' + Q.stateHTML(state, 1, 3);
+  const a = state[0], b = state[1];
+  ampDisplay.innerHTML =
+    `<span>α = ${Q.cShort(a)}</span>&nbsp;&nbsp;<span>β = ${Q.cShort(b)}</span>&nbsp;&nbsp;` +
+    `<span>|α|² = ${(Q.cAbs2(a)).toFixed(3)}</span>&nbsp;&nbsp;<span>|β|² = ${(Q.cAbs2(b)).toFixed(3)}</span>`;
+  UI.drawBars(barsCv, ['0', '1'], [Q.cAbs2(a), Q.cAbs2(b)]);
+  const ex = Q.expectation(state, 1, 0, Q.X);
+  const ey = Q.expectation(state, 1, 0, Q.Y);
+  const ez = Q.expectation(state, 1, 0, Q.Z);
+  expectsDiv.innerHTML =
+    `⟨X⟩ = <span class="amp">${ex.toFixed(3)}</span> &nbsp;&nbsp;
+     ⟨Y⟩ = <span class="amp">${ey.toFixed(3)}</span> &nbsp;&nbsp;
+     ⟨Z⟩ = <span class="amp">${ez.toFixed(3)}</span>`;
+}
+
+/* ---------------- 控件 ---------------- */
+const slidersBox = document.getElementById('sliders');
+const sTheta = UI.slider({
+  label: 'θ（极角）', min: 0, max: 3.1416, step: 0.005, value: theta,
+  format: x => UI.piStr(x), onInput: v => setAngle(v),
+});
+const sPhi = UI.slider({
+  label: 'φ（方位角）', min: 0, max: 6.2832, step: 0.005, value: phi,
+  format: x => UI.piStr(x), onInput: v => setPhase(v),
+});
+slidersBox.append(sTheta.row, sPhi.row);
+
+/* 门按钮 */
+const gates = [
+  ['X', Q.X], ['Y', Q.Y], ['Z', Q.Z], ['H', Q.H], ['S', Q.S], ['T', Q.T],
+];
+const gateBox = document.getElementById('gatebtns');
+gates.forEach(([name, U]) => gateBox.appendChild(UI.btn(name, () => { applyGate(U); syncSliders(); }, name === 'H' ? 'green' : '')));
+const angInput = document.getElementById('ang');
+const angOut = document.getElementById('angout');
+angInput.addEventListener('input', () => { angOut.textContent = UI.piStr(+angInput.value); });
+[['Rx', () => Q.RX(+angInput.value)], ['Ry', () => Q.RY(+angInput.value)],
+ ['Rz', () => Q.RZ(+angInput.value)], ['P(φ)', () => Q.P(+angInput.value)]]
+  .forEach(([name, mk]) => gateBox.appendChild(UI.btn(name, () => { applyGate(mk()); syncSliders(); }, 'orange')));
+
+/* 测量按钮 */
+const measBox = document.getElementById('measbtns');
+const measResult = document.getElementById('measresult');
+measBox.appendChild(UI.btn('测量一次（并坍缩）', () => {
+  const p = Q.cAbs2(state[0]);
+  const res = Math.random() < p ? 0 : 1;
+  state = res === 0 ? Q.basisState('0') : Q.basisState('1');
+  measResult.style.display = 'block';
+  measResult.innerHTML = `本次测量结果：<b>${res}</b>（得到 0 的先验概率为 ${UI.pct(p)}）。
+    测量后 |ψ⟩ 已坍缩到 <i>|${res}⟩</i> —— 观察布洛赫球上红点跳到了相应极点。`;
+  syncFromState();
+}, 'red'));
+measBox.appendChild(UI.btn('重置到 |0⟩', () => {
+  state = Q.basisState('0');
+  measResult.style.display = 'none';
+  syncFromState();
+}));
+
+/* 拖拽球面 */
+let dragging = false;
+cv.addEventListener('pointerdown', e => {
+  dragging = true; cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.movementX, dy = e.movementY;
+  if (Math.abs(dx) + Math.abs(dy) === 0) return;
+  phi = ((phi + dx * 0.012) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+  theta = Math.min(Math.PI, Math.max(0, theta - dy * 0.012));
+  state = Q.stateFromBloch(theta, phi);
+  syncSliders(); render();
+});
+cv.addEventListener('pointerup', () => dragging = false);
+
+/* 初始化 */
+syncSliders();
+render();
+</script>
+</body>
+</html>

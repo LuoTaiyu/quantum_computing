@@ -1,0 +1,267 @@
+/* =====================================================================
+ * style.css —— 《量子计算：理论、方法与应用》配套教学网页公共样式
+ * 配色与教材 PDF 一致（qblue/qgreen/qorange/qdeep/qbg）
+ * ===================================================================== */
+:root {
+  --qblue: #15508c;
+  --qdeep: #003366;
+  --qgreen: #006e46;
+  --qorange: #c86900;
+  --qred: #b01818;
+  --qgray: #5a5a5a;
+  --qbg: #f2f7fc;
+  --qbg2: #f4faf6;
+  --qbg3: #fdf6eb;
+  --line: #d8e2ee;
+  --ink: #1c2733;
+  --radius: 10px;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+  color: var(--ink);
+  background: #fafcfe;
+  line-height: 1.75;
+  font-size: 15px;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  background: var(--qdeep);
+  color: #fff;
+  padding: 10px 4vw;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 6px rgba(0, 51, 102, .25);
+}
+.topbar a { color: #fff; text-decoration: none; }
+.topbar .home { font-weight: 700; font-size: 16px; letter-spacing: .5px; }
+.topbar .home:hover { color: #bfe0ff; }
+.topbar .sep { color: #7fa9d0; }
+.topbar .labbadge {
+  background: var(--qgreen);
+  color: #fff;
+  font-size: 12px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+/* ---------- 主容器 ---------- */
+main { max-width: 1060px; margin: 0 auto; padding: 24px 4vw 60px; }
+h1 { color: var(--qdeep); font-size: 26px; margin: 8px 0 4px; }
+h2 {
+  color: var(--qblue); font-size: 20px; margin: 30px 0 10px;
+  border-left: 5px solid var(--qblue); padding-left: 10px;
+}
+h3 { color: var(--qdeep); font-size: 16.5px; margin: 22px 0 8px; }
+p { margin: 8px 0; }
+a { color: var(--qblue); }
+
+/* 教材章节徽章 */
+.chref {
+  display: inline-block;
+  background: var(--qbg);
+  color: var(--qblue);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  padding: 0 9px;
+  border-radius: 6px;
+  margin-left: 8px;
+  vertical-align: 3px;
+}
+
+/* ---------- 卡片 ---------- */
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin: 14px 0;
+  box-shadow: 0 1px 4px rgba(21, 80, 140, .06);
+}
+.card h3 { margin-top: 0; }
+
+/* ---------- 按钮 ---------- */
+button {
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid var(--qblue);
+  background: #fff;
+  color: var(--qblue);
+  border-radius: 7px;
+  padding: 5px 14px;
+  margin: 2px 4px 2px 0;
+  cursor: pointer;
+  transition: background .15s, color .15s;
+}
+button:hover { background: var(--qblue); color: #fff; }
+button.primary { background: var(--qblue); color: #fff; }
+button.primary:hover { background: var(--qdeep); border-color: var(--qdeep); }
+button.green { border-color: var(--qgreen); color: var(--qgreen); }
+button.green:hover { background: var(--qgreen); color: #fff; }
+button.orange { border-color: var(--qorange); color: var(--qorange); }
+button.orange:hover { background: var(--qorange); color: #fff; }
+button.red { border-color: var(--qred); color: var(--qred); }
+button.red:hover { background: var(--qred); color: #fff; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:disabled:hover { background: #fff; color: var(--qblue); }
+button.primary:disabled:hover { background: var(--qblue); color: #fff; }
+
+/* ---------- 控件 ---------- */
+.ctrl-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.ctrl-row label { min-width: 5.5em; color: var(--qgray); font-size: 13.5px; }
+.ctrl-row output { font-family: var(--mono); color: var(--qblue); min-width: 4.2em; font-size: 13.5px; }
+input[type=range] { flex: 1; min-width: 140px; max-width: 300px; accent-color: var(--qblue); }
+select, input[type=number] {
+  font-family: inherit; font-size: 14px;
+  border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+  background: #fff; color: var(--ink);
+}
+
+/* ---------- 图区 ---------- */
+canvas.plot {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  max-width: 100%;
+  display: block;
+  margin: 8px auto;
+}
+.figure-caption { text-align: center; color: var(--qgray); font-size: 13px; margin: 2px 0 12px; }
+
+/* ---------- 态矢显示 ---------- */
+.ketbox {
+  background: var(--qbg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 8px 0;
+  font-size: 15.5px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.ketbox i { font-style: normal; color: var(--qdeep); font-weight: 600; }
+.ketbox .amp { color: var(--qorange); font-family: var(--mono); }
+.ketbox .op { color: var(--qgray); padding: 0 4px; }
+
+/* ---------- 表格 ---------- */
+table.data {
+  border-collapse: collapse; margin: 10px auto; font-size: 14px;
+  background: #fff;
+}
+table.data th, table.data td {
+  border: 1px solid var(--line); padding: 5px 12px; text-align: center;
+}
+table.data th { background: var(--qbg); color: var(--qdeep); font-weight: 600; }
+table.data .mono { font-family: var(--mono); }
+
+/* ---------- 提示框 ---------- */
+.tip {
+  background: var(--qbg3);
+  border-left: 4px solid var(--qorange);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.method {
+  background: var(--qbg2);
+  border-left: 4px solid var(--qgreen);
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.method b, .tip b { color: inherit; }
+.formula {
+  text-align: center;
+  margin: 10px 0;
+  font-size: 16px;
+  color: var(--qdeep);
+}
+.formula i { font-style: normal; color: var(--qdeep); font-weight: 600; }
+.formula .amp { color: var(--qorange); font-family: var(--mono); }
+.formula sup, .formula sub { font-size: 11px; }
+
+/* ---------- 代码 ---------- */
+pre.code {
+  background: #0f2438;
+  color: #d7e6f5;
+  border-radius: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+pre.code .cm { color: #7fb07f; }   /* 注释 */
+pre.code .kw { color: #7fb8ff; }   /* 关键字 */
+
+/* ---------- 首页 ---------- */
+.hero {
+  background: linear-gradient(135deg, var(--qdeep) 0%, var(--qblue) 100%);
+  color: #fff;
+  border-radius: 14px;
+  padding: 28px 30px;
+  margin: 20px 0 8px;
+}
+.hero h1 { color: #fff; font-size: 27px; margin: 0 0 8px; }
+.hero p { margin: 4px 0; color: #cfe3f7; }
+.hero .linkbtn {
+  display: inline-block; background: #fff; color: var(--qdeep);
+  border-radius: 7px; padding: 6px 16px; margin: 10px 10px 0 0;
+  text-decoration: none; font-weight: 600; font-size: 14px;
+}
+.labgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.labcard {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 18px;
+  text-decoration: none;
+  color: var(--ink);
+  transition: transform .12s, box-shadow .12s;
+  display: block;
+}
+.labcard:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 18px rgba(21, 80, 140, .16);
+  border-color: var(--qblue);
+}
+.labcard h3 { color: var(--qblue); margin: 0 0 6px; font-size: 17px; }
+.labcard p { margin: 4px 0; color: #46566a; font-size: 14px; }
+.labcard .tag {
+  display: inline-block;
+  background: var(--qbg);
+  color: var(--qblue);
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 0 7px;
+  margin-top: 6px;
+}
+
+footer {
+  text-align: center;
+  color: var(--qgray);
+  font-size: 13px;
+  padding: 30px 0 40px;
+}
+footer a { color: var(--qgray); }
+
+/* ---------- 响应式 ---------- */
+@media (max-width: 700px) {
+  main { padding: 16px 3vw 50px; }
+  .hero { padding: 20px 18px; }
+  h1 { font-size: 22px; }
+}

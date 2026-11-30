@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>实验 3 · 贝尔态、隐形传态与超密编码</title>
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="home" href="../">量子计算教学实验</a>
+  <span class="sep">｜</span>
+  <span>实验 3 · 贝尔态、隐形传态与超密编码</span>
+  <span class="labbadge">教材 §4.4–4.7</span>
+</header>
+
+<main>
+  <h1>贝尔态、隐形传态与超密编码</h1>
+  <p>纠缠是量子信息最反直觉的资源：两个比特单独看都完全随机，联合看却永远一致。
+  本页三个板块：<b>① 制备并测量贝尔态</b>，感受量子关联；<b>② 隐形传态</b>——用 2 个
+  经典比特把 1 个量子比特传给别人；<b>③ 超密编码</b>——用 1 个量子比特传 2 个经典比特。</p>
+
+  <div class="ctrl-row">
+    <button class="primary" id="tabA">① 贝尔态与关联</button>
+    <button id="tabB">② 量子隐形传态</button>
+    <button id="tabC">③ 超密编码</button>
+  </div>
+
+  <!-- ============ Tab A：贝尔态 ============ -->
+  <section id="secA">
+    <h2>贝尔态：制备与测量</h2>
+    <div class="card">
+      <div class="ctrl-row">
+        <label>选择贝尔态</label>
+        <div id="bellbtns"></div>
+      </div>
+      <div class="ctrl-row">
+        <canvas id="bellcircuit" class="plot" style="border:none;"></canvas>
+      </div>
+      <div class="ketbox" id="bellket"></div>
+      <div class="ctrl-row">
+        <button class="green" id="bellrun">测量 2000 次</button>
+        <button id="bellreset">重新制备</button>
+        <span id="bellstat" style="color:var(--qgray);font-size:13.5px;"></span>
+      </div>
+      <canvas id="bellbars" width="380" height="200" class="plot"></canvas>
+      <div class="tip"><b>观察</b>：测量结果只出现在其中两柱且各占约一半。单独看每个比特，
+      0 与 1 都约 50%——完全随机；但两个比特<b>总是相同</b>（Φ 型）或<b>总是相反</b>
+      （Ψ 型）。这种“个体随机、集体确定”的关联就是纠缠的统计特征（教材 §4.4）。</div>
+    </div>
+  </section>
+
+  <!-- ============ Tab B：隐形传态 ============ -->
+  <section id="secB" style="display:none;">
+    <h2>量子隐形传态</h2>
+    <p>Alice 要把未知态 |ψ⟩ 传给 Bob，但她既不能复制它（不可克隆定理），又不允许任何
+    量子信道。方案：两人预先共享一个贝尔态 Φ⁺。Alice 对自己两个比特做 CNOT 与 H，
+    测量得到两个经典比特发给 Bob；Bob 按收到的经典比特选择修正门，|ψ⟩ 就在他手中重现。</p>
+    <div class="card">
+      <div class="ctrl-row">
+        <label>要传送的态</label>
+        <div id="psisliders"></div>
+      </div>
+      <div class="ketbox" id="psiket"></div>
+      <div class="ctrl-row">
+        <canvas id="telecircuit" class="plot" style="border:none;"></canvas>
+      </div>
+      <div class="ctrl-row">
+        <button class="green" id="telestep">下一步</button>
+        <button id="teleauto">自动播放</button>
+        <button id="telereset" class="orange">重置</button>
+      </div>
+      <div id="telestatus" class="tip"></div>
+      <div class="ketbox" id="telestate"></div>
+      <div class="ctrl-row">
+        <button id="telerun100">自动运行 100 次（统计测量结果）</button>
+      </div>
+      <canvas id="telebars" width="380" height="190" class="plot" style="display:none;"></canvas>
+      <div class="method"><b>要点</b>：经典信道只传 2 个比特（00/01/10/11），它们不携带 |ψ⟩
+      的任何信息——信息是由<b>共享纠缠</b>“搬运”的。这就是为什么协议叫“隐形”传态
+      （教材 §4.6）。</div>
+    </div>
+  </section>
+
+  <!-- ============ Tab C：超密编码 ============ -->
+  <section id="secC" style="display:none;">
+    <h2>超密编码：1 个量子比特传 2 个经典比特</h2>
+    <p>Alice 与 Bob 共享贝尔态 Φ⁺，Alice 持有第一个比特。她要发送 2 个经典比特
+    （00/01/10/11），只需对自己的比特施加一个单比特门（I/X/Z/Z·X），然后把比特寄给 Bob。
+    Bob 对两个比特做 CNOT 与 H，测量即得消息。</p>
+    <div class="card">
+      <div class="ctrl-row">
+        <label>要发送的消息</label>
+        <div id="msgbtns"></div>
+      </div>
+      <table class="data">
+        <tr><th>消息</th><th>Alice 的门</th><th>共享态变为</th></tr>
+        <tr><td>00</td><td>I</td><td>|Φ⁺⟩</td></tr>
+        <tr><td>01</td><td>X</td><td>|Ψ⁺⟩</td></tr>
+        <tr><td>10</td><td>Z</td><td>|Φ⁻⟩</td></tr>
+        <tr><td>11</td><td>Z 后 X（=ZX）</td><td>|Ψ⁻⟩</td></tr>
+      </table>
+      <div class="ctrl-row">
+        <canvas id="densecircuit" class="plot" style="border:none;"></canvas>
+      </div>
+      <div class="ketbox" id="denseket"></div>
+      <div class="ctrl-row">
+        <button class="green" id="denserun">Bob 解码并测量</button>
+      </div>
+      <div id="denseout" class="tip"></div>
+      <div class="tip"><b>含义</b>：1 个量子比特在传输途中携带了 2 个经典比特的信息量，
+      这是纠缠态的另一种“超能力”。它与隐形传态互为镜像：传态用经典比特搬量子态，
+      超密编码用量子比特搬经典比特（教材 §4.7）。</div>
+    </div>
+  </section>
+</main>
+
+<script src="../assets/js/qmath.js"></script>
+<script src="../assets/js/ui.js"></script>
+<script>
+'use strict';
+const { Q, UI } = window;
+
+/* ---------------- Tab 切换 ---------------- */
+const secs = { A: 'secA', B: 'secB', C: 'secC' };
+function showTab(which) {
+  for (const [k, id] of Object.entries(secs))
+    document.getElementById(id).style.display = k === which ? '' : 'none';
+  document.getElementById('tabA').className = which === 'A' ? 'primary' : '';
+  document.getElementById('tabB').className = which === 'B' ? 'primary' : '';
+  document.getElementById('tabC').className = which === 'C' ? 'primary' : '';
+}
+document.getElementById('tabA').addEventListener('click', () => showTab('A'));
+document.getElementById('tabB').addEventListener('click', () => showTab('B'));
+document.getElementById('tabC').addEventListener('click', () => showTab('C'));
+
+/* ---------------- Tab A：贝尔态 ---------------- */
+const BELLS = {
+  'Φ⁺': { prep: [{ gates: [{ wire: 0, label: 'H' }] }, { gates: [{ ctrl: 0, target: 1 }] }],
+           state: Q.vScale(1 / Math.SQRT2, Q.vAdd(Q.basisState('00'), Q.basisState('11'))) },
+  'Φ⁻': { prep: [{ gates: [{ wire: 0, label: 'H' }] }, { gates: [{ ctrl: 0, target: 1 }] },
+                  { gates: [{ wire: 0, label: 'Z' }] }],
+           state: Q.vScale(1 / Math.SQRT2, Q.vAdd(Q.basisState('00'), Q.vScale(-1, Q.basisState('11')))) },
+  'Ψ⁺': { prep: [{ gates: [{ wire: 0, label: 'H' }] }, { gates: [{ ctrl: 0, target: 1 }] },
+                  { gates: [{ wire: 1, label: 'X' }] }],
+           state: Q.vScale(1 / Math.SQRT2, Q.vAdd(Q.basisState('01'), Q.basisState('10'))) },
+  'Ψ⁻': { prep: [{ gates: [{ wire: 0, label: 'H' }] }, { gates: [{ ctrl: 0, target: 1 }] },
+                  { gates: [{ wire: 1, label: 'X' }] }, { gates: [{ wire: 0, label: 'Z' }] }],
+           state: Q.vScale(1 / Math.SQRT2, Q.vAdd(Q.basisState('01'), Q.vScale(-1, Q.basisState('10')))) },
+};
+let bellName = 'Φ⁺';
+const bellBtns = document.getElementById('bellbtns');
+Object.keys(BELLS).forEach(name => {
+  const b = UI.btn('|' + name + '⟩', () => {
+    bellName = name;
+    UI.drawCircuit(document.getElementById('bellcircuit'), { wires: 2, cols: BELLS[name].prep });
+    document.getElementById('bellket').innerHTML =
+      '<i>|' + name + '⟩</i> = ' + Q.stateHTML(BELLS[name].state, 2, 3);
+    document.getElementById('bellstat').textContent = '（已制备，未测量）';
+  });
+  bellBtns.appendChild(b);
+});
+document.getElementById('bellreset').addEventListener('click', () => {
+  UI.drawCircuit(document.getElementById('bellcircuit'), { wires: 2, cols: BELLS[bellName].prep });
+  document.getElementById('bellket').innerHTML =
+    '<i>|' + bellName + '⟩</i> = ' + Q.stateHTML(BELLS[bellName].state, 2, 3);
+  document.getElementById('bellstat').textContent = '（已制备，未测量）';
+});
+document.getElementById('bellrun').addEventListener('click', () => {
+  const st = BELLS[bellName].state;
+  const counts = [0, 0, 0, 0];
+  for (let t = 0; t < 2000; t++) counts[Q.measure(st, 2).index]++;
+  const labels = ['00', '01', '10', '11'];
+  const vals = counts.map(c => c / 2000);
+  UI.drawBars(document.getElementById('bellbars'), labels, vals);
+  document.getElementById('bellstat').textContent =
+    '统计：' + labels.map((l, i) => l + ' ×' + counts[i]).join('，');
+});
+
+/* ---------------- Tab B：隐形传态 ---------------- */
+let psiTheta = 1.1, psiPhi = 0.7;
+let psi = Q.stateFromBloch(psiTheta, psiPhi);
+let teleState = null, teleStep = 0, teleBits = null, teleAutoTimer = null;
+
+const TELE_CIRCUIT = {
+  wires: 3,
+  cols: [
+    { gates: [{ wire: 1, label: 'H' }] },
+    { gates: [{ ctrl: 1, target: 2 }] },
+    { gates: [{ ctrl: 0, target: 1 }] },
+    { gates: [{ wire: 0, label: 'H' }] },
+    { gates: [{ wire: 0, meter: true }, { wire: 1, meter: true }] },
+    { gates: [{ wire: 2, label: 'X?' }] },
+    { gates: [{ wire: 2, label: 'Z?' }] },
+  ],
+};
+const TELE_NOTES = [
+  '初始：Alice 持有 |ψ⟩（第 1 线），Alice 与 Bob 共享 |Φ⁺⟩（第 2、3 线）。',
+  'Alice 对 |ψ⟩ 与自己的半个贝尔对做 CNOT（受控 = |ψ⟩）。',
+  'Alice 再对自己的 |ψ⟩ 施加 H 门。',
+  'Alice 测量自己两个比特，得到两个经典比特 m₀m₁（图中绿色仪表）。',
+  'Alice 把 m₀m₁ 通过经典信道发给 Bob；Bob 按结果施加修正门并得到 |ψ⟩。',
+];
+const TELE_CORR = {
+  '00': { gates: [], label: 'I', note: '修正门：I（无需修正）' },
+  '01': { gates: ['X'], label: 'X', note: '修正门：X' },
+  '10': { gates: ['Z'], label: 'Z', note: '修正门：Z' },
+  '11': { gates: ['X', 'Z'], label: 'XZ', note: '修正门：先 X 再 Z' },
+};
+function teleInit() {
+  psi = Q.stateFromBloch(psiTheta, psiPhi);
+  teleState = Q.vTensor(psi, BELLS['Φ⁺'].state);
+  teleStep = 0; teleBits = null;
+  if (teleAutoTimer) { clearInterval(teleAutoTimer); teleAutoTimer = null; }
+  document.getElementById('psiket').innerHTML =
+    '<i>|ψ⟩</i> = ' + Q.stateHTML(psi, 1, 3);
+  document.getElementById('telestatus').innerHTML = TELE_NOTES[0];
+  document.getElementById('telestate').innerHTML =
+    '总态（3 比特）：' + Q.stateHTML(teleState, 3, 2);
+  UI.drawCircuit(document.getElementById('telecircuit'), TELE_CIRCUIT);
+}
+function teleAdvance() {
+  if (teleStep === 0) {
+    teleState = Q.applyGate(teleState, 3, Q.CNOT, [0, 1]);
+    teleStep = 1;
+  } else if (teleStep === 1) {
+    teleState = Q.applyGate(teleState, 3, Q.H, [0]);
+    teleStep = 2;
+  } else if (teleStep === 2) {
+    /* 测量前两比特（随机），保留整个分支 |m0 m1 x⟩（x=0,1）并归一 */
+    const probs = Q.probs(teleState);
+    const r = Math.random(); let acc = 0, idx = 0;
+    for (let i = 0; i < 8; i++) { acc += probs[i]; if (r <= acc) { idx = i; break; } }
+    teleBits = idx.toString(2).padStart(3, '0').slice(0, 2);
+    const base = parseInt(teleBits + '0', 2);
+    teleState = Q.vNormalize(teleState.map((z, i) =>
+      (i === base || i === base + 1) ? z : [0, 0]));
+    teleStep = 3;
+  } else if (teleStep === 3) {
+    const corr = TELE_CORR[teleBits];
+    for (const g of corr.gates) {
+      const U = g === 'X' ? Q.X : Q.Z;
+      teleState = Q.applyGate(teleState, 3, U, [2]);
+    }
+    teleStep = 4;
+  } else {
+    teleInit(); return;
+  }
+  const status = document.getElementById('telestatus');
+  const stateBox = document.getElementById('telestate');
+  if (teleStep <= 2) {
+    status.innerHTML = TELE_NOTES[teleStep];
+    stateBox.innerHTML = '总态（3 比特）：' + Q.stateHTML(teleState, 3, 2);
+  } else if (teleStep === 3) {
+    const corr = TELE_CORR[teleBits];
+    status.innerHTML = 'Alice 测得 <b>' + teleBits + '</b>（每种结果概率 1/4）。' + corr.note +
+      '。点击“下一步”让 Bob 执行修正门。';
+    stateBox.innerHTML = '测量后总态：' + Q.stateHTML(teleState, 3, 2);
+  } else {
+    /* 提取 Bob 的态（第三比特）：|m0 m1 0⟩ 与 |m0 m1 1⟩ 两个分量 */
+    const corr = TELE_CORR[teleBits];
+    const base = parseInt(teleBits + '0', 2);
+    const bobState = Q.vNormalize([teleState[base], teleState[base + 1]]);
+    const fid = Q.cAbs2(Q.vInner(psi, bobState));
+    status.innerHTML = 'Bob 施加 ' + (corr.label === 'I' ? 'I（无需修正）' : corr.label) +
+      ' 后，手中状态为 ' + Q.stateHTML(bobState, 1, 3) + '。与 |ψ⟩ 的保真度 F = |⟨ψ|ρ⟩|² = <b>' +
+      fid.toFixed(6) + '</b>' + (fid > 0.99999 ? ' ✓ 传态成功！' : '');
+    stateBox.innerHTML = '总态：' + Q.stateHTML(teleState, 3, 2);
+  }
+}
+document.getElementById('telestep').addEventListener('click', teleAdvance);
+document.getElementById('teleauto').addEventListener('click', () => {
+  if (teleAutoTimer) { clearInterval(teleAutoTimer); teleAutoTimer = null; return; }
+  teleAutoTimer = setInterval(() => {
+    if (teleStep >= 4) { clearInterval(teleAutoTimer); teleAutoTimer = null; return; }
+    teleAdvance();
+  }, 1300);
+});
+document.getElementById('telereset').addEventListener('click', teleInit);
+document.getElementById('telerun100').addEventListener('click', () => {
+  const counts = { '00': 0, '01': 0, '10': 0, '11': 0 };
+  for (let t = 0; t < 100; t++) {
+    let s = Q.vTensor(psi, BELLS['Φ⁺'].state);
+    s = Q.applyGate(s, 3, Q.CNOT, [0, 1]);
+    s = Q.applyGate(s, 3, Q.H, [0]);
+    const m = Q.measure(s, 3);
+    counts[m.bits.slice(0, 2)]++;
+  }
+  const cv = document.getElementById('telebars');
+  cv.style.display = '';
+  UI.drawBars(cv, ['00', '01', '10', '11'], Object.values(counts).map(c => c / 100));
+  document.getElementById('telestatus').innerHTML =
+    '100 次运行的测量结果分布：' + JSON.stringify(counts) +
+    ' —— 四种结果几乎等概率（各约 25 次），与教材式 (4.5) 一致。无论哪种结果，按对应修正门操作后 Bob 都能得到 |ψ⟩。';
+});
+/* psi 滑块 */
+const psibox = document.getElementById('psisliders');
+const t1 = UI.slider({ label: 'θ', min: 0, max: 3.1416, step: 0.01, value: psiTheta, format: x => UI.piStr(x), onInput: v => { psiTheta = v; teleInit(); } });
+const t2 = UI.slider({ label: 'φ', min: 0, max: 6.2832, step: 0.01, value: psiPhi, format: x => UI.piStr(x), onInput: v => { psiPhi = v; teleInit(); } });
+psibox.append(t1.row, t2.row);
+
+/* ---------------- Tab C：超密编码 ---------------- */
+const DENSE_MAP = {
+  '00': { gate: null, after: 'Φ⁺' },
+  '01': { gate: 'X', after: 'Ψ⁺' },
+  '10': { gate: 'Z', after: 'Φ⁻' },
+  '11': { gate: 'ZX', after: 'Ψ⁻' },
+};
+let denseMsg = '01';
+let denseState = BELLS['Φ⁺'].state;
+function denseReset() {
+  denseState = BELLS['Φ⁺'].state;
+  /* 应用 Alice 的门 */
+  const g = DENSE_MAP[denseMsg].gate;
+  if (g === 'X') denseState = Q.applyGate(denseState, 2, Q.X, [0]);
+  if (g === 'Z') denseState = Q.applyGate(denseState, 2, Q.Z, [0]);
+  if (g === 'ZX') { denseState = Q.applyGate(denseState, 2, Q.Z, [0]); denseState = Q.applyGate(denseState, 2, Q.X, [0]); }
+  document.getElementById('denseket').innerHTML =
+    'Alice 施加 ' + (g || 'I') + ' 后，共享态变为 <i>|' + DENSE_MAP[denseMsg].after + '⟩</i>：' +
+    Q.stateHTML(denseState, 2, 3);
+  document.getElementById('denseout').innerHTML = '等待 Bob 解码…';
+}
+const msgBox = document.getElementById('msgbtns');
+Object.keys(DENSE_MAP).forEach(m => {
+  msgBox.appendChild(UI.btn(m, () => { denseMsg = m; denseReset(); }));
+});
+document.getElementById('denserun').addEventListener('click', () => {
+  let s = denseState;
+  s = Q.applyGate(s, 2, Q.CNOT, [0, 1]);
+  s = Q.applyGate(s, 2, Q.H, [0]);
+  const m = Q.measure(s, 2);
+  const ok = m.bits === denseMsg;
+  document.getElementById('denseout').innerHTML =
+    'Bob 解码电路（CNOT → H → 测量）测得 <b>' + m.bits + '</b>' +
+    (ok ? ' ✓ 正确恢复消息！' : '（小概率出现，可重试）') +
+    ' —— 用 1 个量子比特传了 2 个经典比特：' + denseMsg + '。';
+});
+
+/* ---------------- 初始化 ---------------- */
+UI.drawCircuit(document.getElementById('bellcircuit'), { wires: 2, cols: BELLS['Φ⁺'].prep });
+document.getElementById('bellket').innerHTML =
+  '<i>|Φ⁺⟩</i> = ' + Q.stateHTML(BELLS['Φ⁺'].state, 2, 3);
+UI.drawCircuit(document.getElementById('telecircuit'), TELE_CIRCUIT);
+UI.drawCircuit(document.getElementById('densecircuit'), {
+  wires: 2,
+  cols: [
+    { gates: [{ wire: 0, label: 'A' }] },
+    { gates: [{ ctrl: 0, target: 1 }] },
+    { gates: [{ wire: 0, label: 'H' }] },
+    { gates: [{ wire: 0, meter: true }, { wire: 1, meter: true }] },
+  ],
+});
+teleInit();
+denseReset();
+</script>
+</body>
+</html>
